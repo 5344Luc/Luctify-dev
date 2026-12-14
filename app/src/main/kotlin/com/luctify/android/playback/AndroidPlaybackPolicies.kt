@@ -1,3 +1,15 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Based on Metrolist.
+ * Modified by: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña (modifications)
+ *
+ * Modifications include Luctify-specific features,
+ * interface redesigns, and functionality enhancements.
+ */
+
 package com.luctify.android.playback
 
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -317,6 +329,18 @@ internal fun canSwapToAudioCounterpart(
     remotePlaybackActive: Boolean = false,
     guestPlaybackLocked: Boolean = false,
 ): Boolean = videoPlaybackEnabled && networkConnected && !remotePlaybackActive && !guestPlaybackLocked
+
+internal fun canRetryKaraokeStream(category: PlaybackFailureCategory): Boolean = when (category) {
+    PlaybackFailureCategory.CDN_FORBIDDEN,
+    PlaybackFailureCategory.TOKEN,
+    PlaybackFailureCategory.URL_EXPIRED,
+    PlaybackFailureCategory.SABR_PROTOCOL,
+    PlaybackFailureCategory.SABR_ATTESTATION,
+    PlaybackFailureCategory.TIMEOUT,
+    PlaybackFailureCategory.NETWORK,
+    -> true
+    else -> false
+}
 
 internal fun isQueuePlaybackModeCurrent(
     song: SongItem,

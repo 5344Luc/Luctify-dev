@@ -1,3 +1,13 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Author: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña
+ *
+ * Original implementation for Luctify.
+ */
+
 package com.luctify.android.ui.screens
 
 import com.luctify.shared.model.KaraokeTurn

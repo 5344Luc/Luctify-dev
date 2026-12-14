@@ -1,3 +1,15 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Based on Metrolist.
+ * Modified by: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña (modifications)
+ *
+ * Modifications include Luctify-specific features,
+ * interface redesigns, and functionality enhancements.
+ */
+
 package com.luctify.android.playback
 
 import androidx.media3.common.Player
@@ -51,6 +63,8 @@ interface AndroidPlaybackPlayer {
     val playbackInstanceId: StateFlow<Long>
     val currentPlaybackInstanceId: Long
     val loadError: StateFlow<String?>
+
+    fun reportQueueLoadError(message: String) = Unit
     var videoEnabled: Boolean
     var videoFrameListener: ((Any) -> Unit)?
 

@@ -1,10 +1,18 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Author: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña
+ *
+ * Original implementation for Luctify.
+ */
+
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.luctify.android.ui.screens
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -77,7 +85,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luctify.android.R
 import com.luctify.android.ui.component.AdaptiveModalBottomSheet
@@ -226,13 +233,11 @@ internal fun KaraokeSing(
         val layout = Modifier.widthIn(max = 1160.dp).fillMaxSize()
         Column(layout) {
             if (columns) {
-                PersonalizedGreeting(singer)
                 KaraokeGenreChips(selected, selectGenre)
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 LazyColumn(Modifier.weight(if (columns) 1.15f else 1f), contentPadding = PaddingValues(bottom = 12.dp)) {
                     if (!columns) {
-                        item("greeting") { PersonalizedGreeting(singer) }
                         item("categories") { KaraokeGenreChips(selected, selectGenre) }
                     }
                     item("sing-again") {
@@ -332,25 +337,6 @@ private fun LazyListScope.karaokePicks(
 }
 
 @Composable
-private fun PersonalizedGreeting(singer: KaraokeSinger) {
-    val greeting = remember(singer.id) {
-        if (singer.id != "default" && singer.history.isNotEmpty() && singer.name.length <= 14) {
-            "Time to sing, ${singer.name}!"
-        } else {
-            "Ready to sing?"
-        }
-    }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val amplitude by animateFloatAsState(if (shown) 1f else 0.45f, tween(320), label = "Greeting waveform")
-    Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(greeting, style = MaterialTheme.typography.displaySmall.copy(lineHeight = 40.sp), fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f, fill = false))
-        KaraokeWaveform(Modifier.padding(start = 12.dp).size(width = 50.dp, height = 28.dp), amplitude = amplitude)
-    }
-}
-
-@Composable
 internal fun KaraokeWaveform(modifier: Modifier, color: Color = MaterialTheme.colorScheme.primary, amplitude: Float = 1f) {
     Canvas(modifier) {
         val heights = listOf(.11f, .19f, .40f, .86f, .26f, .48f, .20f, .11f)
@@ -394,7 +380,7 @@ internal fun KaraokeFilterChips(labels: List<String>, selected: String, onSelect
 @Composable
 private fun KaraokeSectionHeading(title: String, modifier: Modifier = Modifier, action: @Composable () -> Unit) {
     Row(modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         action()
     }
 }

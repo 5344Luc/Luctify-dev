@@ -1,3 +1,13 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Author: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña
+ *
+ * Original implementation for Luctify.
+ */
+
 package com.luctify.android.ui.screens
 
 import androidx.compose.animation.animateColorAsState
@@ -11,7 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
@@ -36,12 +45,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -50,7 +57,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +67,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -81,8 +86,6 @@ import com.luctify.android.playback.PlayerConnection
 import com.luctify.shared.model.SongItem
 import com.luctify.shared.ui.components.images.AsyncImage
 import com.luctify.shared.ui.icons.LuctifyIcons
-import com.luctify.shared.ui.theme.rememberArtworkSeedColor
-import com.luctify.shared.ui.theme.rememberDynamicColorScheme
 import com.luctify.shared.utils.formatDuration
 import kotlin.math.max
 import kotlin.math.min
@@ -183,20 +186,6 @@ private fun karaokeTextReadable(foreground: Color, background: Color): Boolean {
     return (max(a, b) + 0.05f) / (min(a, b) + 0.05f) >= 4.5f
 }
 
-@Composable
-internal fun KaraokeTheme(artworkUrl: String?, dark: Boolean, inheritAppTheme: Boolean, content: @Composable () -> Unit) {
-    if (inheritAppTheme) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
-        return
-    }
-    val seed = rememberArtworkSeedColor(artworkUrl)
-    val artwork = seed?.let { rememberDynamicColorScheme(it, dark) }
-    val scheme = remember(artwork, dark) { karaokeColorScheme(artwork, dark) }
-    MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
-    }
-}
-
 internal const val KaraokeRailWidthDp = 94
 
 @Composable
@@ -204,14 +193,12 @@ internal fun KaraokeScaffold(
     tab: KaraokeTab,
     onSelectTab: (KaraokeTab) -> Unit,
     compact: Boolean,
-    railAboveDock: Boolean,
     queueCount: Int,
     modifier: Modifier = Modifier,
     dock: (@Composable () -> Unit)?,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val singDashboard = tab != KaraokeTab.SEARCH
     Column(
         modifier.fillMaxSize().background(colors.surface)
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
@@ -221,18 +208,18 @@ internal fun KaraokeScaffold(
             if (!compact) KaraokeRail(tab, onSelectTab, queueCount)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-                if (railAboveDock && dock != null) {
+                if (!compact && dock != null) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { dock() }
                 }
             }
         }
-        if (!railAboveDock) dock?.invoke()
+        if (compact) dock?.invoke()
         if (compact) {
             Row(
                 Modifier.fillMaxWidth().background(colors.surface)
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .selectableGroup().padding(horizontal = if (singDashboard) 14.dp else 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (singDashboard) 6.dp else 0.dp),
+                    .selectableGroup().padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 KaraokeTab.entries.forEach { item ->
                     KaraokeDestination(item, tab, queueCount, { onSelectTab(item) }, rail = false, Modifier.weight(1f))
@@ -277,19 +264,11 @@ private fun KaraokeDestination(
         KaraokeTab.SONGBOOK -> "Songbook"
     }
     val colors = MaterialTheme.colorScheme
-    val dashboard = active != KaraokeTab.SEARCH
-    val wholePill = rail || dashboard
     val indicator by animateColorAsState(
-        if (wholePill && selected) {
-            if (dashboard) colors.primary else colors.primaryContainer
-        } else Color.Transparent,
+        if (selected) colors.primary else Color.Transparent,
         label = "Karaoke destination",
     )
-    val iconTint = when {
-        selected && dashboard -> colors.onPrimary
-        selected -> colors.onPrimaryContainer
-        else -> colors.onSurfaceVariant
-    }
+    val iconTint = if (selected) colors.onPrimary else colors.onSurfaceVariant
     val symbol = when (item) {
         KaraokeTab.SING -> if (selected) R.drawable.karaoke_symbol_mic_external_on_filled else R.drawable.karaoke_symbol_mic_external_on
         KaraokeTab.SEARCH -> R.drawable.karaoke_symbol_search
@@ -297,112 +276,36 @@ private fun KaraokeDestination(
         KaraokeTab.SONGBOOK -> if (selected) R.drawable.karaoke_symbol_menu_book_filled else R.drawable.karaoke_symbol_menu_book
     }
     Column(
-        modifier.clip(if (dashboard) CircleShape else RoundedCornerShape(22.dp))
+        modifier.clip(CircleShape)
             .background(indicator)
             .selectable(selected, onClick = onSelect, role = Role.Tab)
-            .heightIn(min = if (rail) 72.dp else if (dashboard) 48.dp else 62.dp)
+            .heightIn(min = if (rail) 72.dp else 52.dp)
             .padding(vertical = 5.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.width(62.dp).heightIn(min = if (dashboard) 24.dp else 32.dp)
-                .background(if (selected && !wholePill) colors.primaryContainer else Color.Transparent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            BadgedBox(badge = {
-                if (item == KaraokeTab.QUEUE && count > 0 && active != KaraokeTab.QUEUE) {
-                    Badge(containerColor = colors.primary, contentColor = colors.onPrimary) {
-                        Text(if (count > 99) "99+" else count.toString())
-                    }
-                }
-            }) {
-                Icon(painterResource(symbol), contentDescription = null, modifier = Modifier.size(24.dp), tint = iconTint)
-            }
-            if (item == KaraokeTab.QUEUE && count > 0 && active == KaraokeTab.QUEUE) {
-                Badge(Modifier.align(Alignment.TopEnd), containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+        BadgedBox(badge = {
+            if (item == KaraokeTab.QUEUE && count > 0) {
+                Badge(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
                     Text(if (count > 99) "99+" else count.toString())
                 }
             }
+        }) {
+            Icon(painterResource(symbol), contentDescription = null, modifier = Modifier.size(24.dp), tint = iconTint)
         }
         Text(
             label,
-            color = if (selected && wholePill) iconTint else colors.onSurface,
+            color = if (selected) iconTint else colors.onSurface,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = if (dashboard && LocalDensity.current.fontScale > 1.4f) 2 else 1,
+            maxLines = if (LocalDensity.current.fontScale > 1.4f) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-internal fun KaraokeTitleBar(
-    singer: KaraokeSinger,
-    avatar: String?,
-    singerMenuExpanded: Boolean,
-    singDashboard: Boolean,
-    onSwitch: () -> Unit,
-    members: List<UserInfo>,
-    hasRoom: Boolean,
-    localMemberId: String?,
-    onRoom: () -> Unit,
-    singerMenu: @Composable () -> Unit,
-) {
-    if (singDashboard) {
-        KaraokeTopAppBar(singer, avatar, singerMenuExpanded, onSwitch, members, hasRoom, localMemberId, onRoom, singerMenu)
-        return
-    }
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-            .heightIn(min = 58.dp).padding(horizontal = 14.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box {
-            Surface(
-                onClick = onSwitch,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.widthIn(max = 120.dp).heightIn(min = 48.dp)
-                    .semantics { contentDescription = "Switch singer, ${singer.name}" },
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    KaraokeSingerAvatar(singer.name, avatar, 32.dp)
-                    Text(singer.name, Modifier.widthIn(max = 63.dp), style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Icon(
-                        if (singerMenuExpanded) LuctifyIcons.Outlined.KeyboardArrowUp else LuctifyIcons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-            }
-            singerMenu()
-        }
-        Text(
-            "Luctify Karaoke", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        if (!hasRoom) {
-            FilledTonalButton(onClick = onRoom, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                BookIcon(R.drawable.karaoke_symbol_cast, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Host", fontWeight = FontWeight.SemiBold)
-            }
-        } else {
-            KaraokeRoomMemberStrip(members, localMemberId, avatar, onRoom)
-        }
-    }
-}
-
-@Composable
-private fun KaraokeTopAppBar(
+internal fun KaraokeTopAppBar(
     singer: KaraokeSinger,
     avatar: String?,
     singerMenuExpanded: Boolean,
@@ -415,7 +318,7 @@ private fun KaraokeTopAppBar(
 ) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         val narrow = maxWidth < 322.dp || (maxWidth < 420.dp && LocalDensity.current.fontScale > 1.35f)
@@ -439,7 +342,7 @@ private fun KaraokeTopAppBar(
                 singerMenu()
             }
             Text("Luctify Karaoke", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (hasRoom && !narrow) {
                 KaraokeRoomMemberStrip(members, localMemberId, avatar, onRoom)
             } else {
@@ -470,16 +373,37 @@ internal fun KaraokeArtwork(song: SongItem?, modifier: Modifier, radius: Dp = 12
 }
 
 @Composable
-internal fun KaraokePlaybackButton(playing: Boolean, onClick: () -> Unit, size: Dp = 52.dp) {
+internal fun KaraokePlaybackButton(
+    playing: Boolean,
+    onClick: () -> Unit,
+    size: Dp = 52.dp,
+    loading: Boolean = false,
+    reconnecting: Boolean = false,
+    retry: Boolean = false,
+) {
+    val description = when {
+        reconnecting -> "Pause"
+        loading -> "Loading video"
+        retry -> "Retry playback"
+        playing -> "Pause"
+        else -> "Play"
+    }
     Surface(
         onClick = onClick,
+        enabled = !loading || reconnecting,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = Modifier.size(size).semantics { contentDescription = if (playing) "Pause" else "Play" },
+        modifier = Modifier.size(size).semantics { contentDescription = description },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
+            if (reconnecting) {
+                Icon(LuctifyIcons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(29.dp))
+            } else if (loading) {
+                CircularProgressIndicator(Modifier.size(23.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+            } else if (retry) {
+                BookIcon(R.drawable.karaoke_symbol_refresh, modifier = Modifier.size(24.dp))
+            } else Icon(
                 if (playing) LuctifyIcons.Rounded.Pause else LuctifyIcons.Rounded.PlayArrow,
                 contentDescription = null,
                 modifier = Modifier.size(if (size >= 60.dp) 38.dp else 29.dp),
@@ -534,10 +458,12 @@ internal fun KaraokeMiniPlayer(
     song: SongItem,
     connection: PlayerConnection,
     playing: Boolean,
+    loading: Boolean,
+    reconnecting: Boolean,
+    retry: Boolean,
     hasNext: Boolean,
     onOpen: () -> Unit,
     onUpcoming: () -> Unit,
-    onSwipeUp: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val credits = remember(song) { karaokeDisplay(song) }
@@ -553,28 +479,29 @@ internal fun KaraokeMiniPlayer(
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .then(if (onSwipeUp) Modifier.pointerInput(onOpen) {
+                    .pointerInput(onOpen) {
                         var distance = 0f
                         detectVerticalDragGestures(
                             onDragStart = { distance = 0f },
                             onDragEnd = { if (distance < -28.dp.toPx()) onOpen() },
                         ) { _, drag -> distance += drag }
-                    } else Modifier)
-                    .combinedClickable(onClickLabel = "Open full player", onLongClickLabel = if (onSwipeUp) "Playback actions" else "Show upcoming songs",
+                    }
+                    .combinedClickable(onClickLabel = "Open full player", onLongClickLabel = "Playback actions",
                         onLongClick = onUpcoming, onClick = onOpen)
                     .padding(end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 KaraokeArtwork(song, Modifier.size(50.dp), 11.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(credits.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    Text(credits.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (credits.artist.isNotBlank()) Text(credits.artist, style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     KaraokeMiniProgress(connection)
                 }
             }
-            KaraokePlaybackButton(playing, connection::togglePlayPause, size = 48.dp)
+            KaraokePlaybackButton(playing, connection::togglePlayPause, size = 48.dp,
+                loading = loading, reconnecting = reconnecting, retry = retry)
             IconButton(onClick = connection::skipToNext, enabled = hasNext) {
                 Icon(LuctifyIcons.Rounded.SkipNext, contentDescription = "Next song")
             }

@@ -1,3 +1,13 @@
+# Luctify — Music Streaming & Karaoke
+#
+# Based on Metrolist.
+# Modified by: Louie Cabataña
+# Email: luc.cabatana5344@outlook.ph
+# Copyright (c) 2026 Louie Cabataña (modifications)
+#
+# Modifications include Luctify-specific features,
+# interface redesigns, and functionality enhancements.
+
 # Preserve retrace and source-context metadata. Libraries provide their own
 # consumer rules; app code is referenced directly or rooted by the manifest.
 -keepattributes SourceFile,LineNumberTable

@@ -1,3 +1,13 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Author: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña
+ *
+ * Original implementation for Luctify.
+ */
+
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.luctify.android.ui.screens
@@ -6,7 +16,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
-import androidx.compose.foundation.Canvas
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,11 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -231,9 +238,7 @@ internal fun KaraokeSearch(
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val columns = if (maxWidth >= 790.dp) 4 else if (maxWidth >= 545.dp) 3 else 2
-        val short = maxHeight < 330.dp
-        Column(Modifier.widthIn(max = 1120.dp).fillMaxSize().padding(horizontal = 14.dp)) {
-            if (!typing && !short) SearchHeading()
+        Column(Modifier.widthIn(max = 1160.dp).fillMaxSize().padding(horizontal = 16.dp)) {
             KaraokeSearchField(
                 query, requester, onChange = {
                     query = it.take(160)
@@ -369,39 +374,6 @@ internal fun KaraokeSearch(
 }
 
 @Composable
-private fun SearchHeading() {
-    Column(Modifier.padding(start = 5.dp, end = 6.dp, bottom = 12.dp, top = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-            Text("Search", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            SearchWaveform(Modifier.weight(1f).height(37.dp))
-        }
-        Text("Find a song to sing, queue, or add to your songbook", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-private val searchWaveHeights = floatArrayOf(
-    .08f, .12f, .18f, .28f, .19f, .36f, .45f, .27f, .20f, .35f, .47f, .68f, .54f, .26f,
-    .19f, .23f, .50f, .67f, .99f, .72f, .42f, .33f, .18f, .12f, .19f, .29f, .38f, .42f,
-    .26f, .16f, .22f, .34f, .25f, .20f, .10f, .07f,
-)
-
-@Composable
-private fun SearchWaveform(modifier: Modifier) {
-    val color = MaterialTheme.colorScheme.primary
-    Canvas(modifier) {
-        val step = size.width / searchWaveHeights.size
-        searchWaveHeights.forEachIndexed { index, height ->
-            val x = step * (index + .5f)
-            val halfBar = size.height * height * .45f
-            val edge = minOf(index, searchWaveHeights.lastIndex - index)
-            drawLine(color.copy(alpha = (.26f + edge * .14f).coerceAtMost(1f)),
-                Offset(x, center.y - halfBar), Offset(x, center.y + halfBar), minOf(2.5.dp.toPx(), step * .55f), StrokeCap.Round)
-        }
-    }
-}
-
-@Composable
 private fun KaraokeSearchField(
     query: String, requester: FocusRequester, onChange: (String) -> Unit, onFocus: (Boolean) -> Unit,
     onSubmit: () -> Unit, onClear: () -> Unit, onVoice: () -> Unit,
@@ -454,7 +426,7 @@ private fun SearchFilters(selected: KaraokeSearchFilter, onSelect: (KaraokeSearc
 private fun SearchSection(title: String, action: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 39.dp).padding(start = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         action()
     }
 }

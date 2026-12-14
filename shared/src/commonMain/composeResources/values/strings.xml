@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+Luctify — Music Streaming & Karaoke
+
+Based on Metrolist.
+Modified by: Louie Cabataña
+Email: luc.cabatana5344@outlook.ph
+Copyright (c) 2026 Louie Cabataña (modifications)
+
+Modifications include Luctify-specific features,
+interface redesigns, and functionality enhancements.
+-->
+
 
 <!-- Upstream InnerTune strings -->
 <!-- Do not add new features here -->
@@ -5772,10 +5784,13 @@
     <string name="diagnostics_override" translatable="false">%1$s override</string>
     <string name="diagnostics_unavailable" translatable="false">unavailable</string>
     <string name="diagnostics_android" translatable="false">Android</string>
-    <string name="about_developer_section">Developer</string>
-    <string name="about_developer_name" translatable="false">5344Luc</string>
+    <string name="about_developer_section">Developed and maintained by</string>
+    <string name="about_developer_name" translatable="false">Louie Cabataña</string>
+    <string name="about_app_subtitle">Music Streaming &amp; Karaoke</string>
+    <string name="about_acknowledgments_title">Acknowledgments</string>
+    <string name="about_acknowledgments_description">Luctify is based on Metrolist and includes independently developed features, interface redesigns, and custom enhancements by %1$s.</string>
     <string name="about_developer_role">Software Developer</string>
-    <string name="about_changelog_section">Changelog</string>
+    <string name="about_changelog_section">Version updates</string>
     <string name="about_changelog_item_brand">Reimagined as Luctify with a clean sun-pulse icon and "Shine a light on your sound" identity</string>
     <string name="about_changelog_item_onboarding">Lightweight, redesigned onboarding flow across all setup steps</string>
     <string name="about_changelog_item_player">Squiggly seek bar with 3dp thickness enabled by default</string>
@@ -5813,7 +5828,8 @@
     <string name="profile_connect_account">Connect account</string>
     <string name="profile_connect_youtube_optional">Connect YouTube Music</string>
     <string name="profile_google_warning_title">YouTube Music Sign-In</string>
-    <string name="profile_drawer_footer" translatable="false">Luctify %1$s\nMaintained by Louie (5344Luc)</string>
+    <string name="profile_drawer_footer" translatable="false">Luctify %1$s</string>
+    <string name="profile_drawer_footer_maintainer">Developed and maintained by Louie</string>
     <string name="about_credits_innertubex_title">InnerTubeX by MetrolistGroup</string>
     <string name="about_credits_innertubex_description">YouTube Music client dependency</string>
     <string name="local_files_pin_to_home">Pin to Home</string>

@@ -1,3 +1,15 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Based on Metrolist.
+ * Modified by: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña (modifications)
+ *
+ * Modifications include Luctify-specific features,
+ * interface redesigns, and functionality enhancements.
+ */
+
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package com.luctify.shared.ui.screens
@@ -52,13 +64,19 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -80,17 +98,13 @@ import com.luctify.shared.generated.resources.about_changelog_v300_local
 import com.luctify.shared.generated.resources.about_changelog_v300_player
 import com.luctify.shared.generated.resources.about_changelog_v300_profile
 import com.luctify.shared.generated.resources.about_changelog_v300_ui
-import com.luctify.shared.generated.resources.about_credits_innertubex_description
+import com.luctify.shared.generated.resources.about_acknowledgments_description
+import com.luctify.shared.generated.resources.about_acknowledgments_title
+import com.luctify.shared.generated.resources.about_app_subtitle
 import com.luctify.shared.generated.resources.about_credits_innertubex_title
-import com.luctify.shared.generated.resources.about_credits_metrolist_description
-import com.luctify.shared.generated.resources.about_credits_metrolist_open
-import com.luctify.shared.generated.resources.about_credits_metrolist_title
-import com.luctify.shared.generated.resources.about_credits_section
 import com.luctify.shared.generated.resources.about_developer_name
-import com.luctify.shared.generated.resources.about_developer_role
 import com.luctify.shared.generated.resources.about_developer_section
 import com.luctify.shared.generated.resources.about_diagnostics_copied
-import com.luctify.shared.generated.resources.about_footer
 import com.luctify.shared.generated.resources.about_report_issue_description
 import com.luctify.shared.generated.resources.about_report_issue_title
 import com.luctify.shared.generated.resources.about_support_description
@@ -98,7 +112,6 @@ import com.luctify.shared.generated.resources.about_support_open
 import com.luctify.shared.generated.resources.about_support_section
 import com.luctify.shared.generated.resources.about_support_title
 import com.luctify.shared.generated.resources.app_name
-import com.luctify.shared.generated.resources.app_tagline
 import com.luctify.shared.generated.resources.back
 import com.luctify.shared.generated.resources.build_type_debug
 import com.luctify.shared.generated.resources.build_type_release
@@ -121,7 +134,7 @@ private const val DEVELOPER_AVATAR_URL = "https://github.com/5344Luc.png"
 private const val SUPPORT_KOFI_URL = "https://ko-fi.com/5344louie"
 private const val LUCTIFY_ISSUES_URL = "https://github.com/5344Luc/Luctify/issues"
 private const val UPSTREAM_METROLIST_URL = "https://github.com/MetrolistGroup/Metrolist"
-private const val UPSTREAM_INNERTUBEX_URL = "https://github.com/MetrolistGroup"
+private const val UPSTREAM_INNERTUBEX_URL = "https://github.com/MetrolistGroup/innertubex"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -231,26 +244,30 @@ fun AboutScreen(
                 onOpenGitHub = { runCatching { uriHandler.openUri(DEVELOPER_GITHUB_URL) } },
             )
 
+            AcknowledgmentsSection(
+                colorScheme = colorScheme,
+                onOpenInnerTubeX = { runCatching { uriHandler.openUri(UPSTREAM_INNERTUBEX_URL) } },
+            )
+
             SupportSection(
                 colorScheme = colorScheme,
                 onOpenSupport = { runCatching { uriHandler.openUri(SUPPORT_KOFI_URL) } },
+            )
+
+            AboutLinkCard(
+                title = stringResource(Res.string.about_report_issue_title),
+                description = stringResource(Res.string.about_report_issue_description),
+                icon = LuctifyIcons.Outlined.Info,
+                colorScheme = colorScheme,
+                onClick = { runCatching { uriHandler.openUri(LUCTIFY_ISSUES_URL) } },
             )
 
             if (changelog == null || changelog.isNotEmpty()) {
                 ChangelogSection(changelog, colorScheme)
             }
 
-            OpenSourceSection(
-                colorScheme = colorScheme,
-                onOpenUpstream = { runCatching { uriHandler.openUri(UPSTREAM_METROLIST_URL) } },
-                onOpenInnerTubeX = { runCatching { uriHandler.openUri(UPSTREAM_INNERTUBEX_URL) } },
-                onOpenIssues = { runCatching { uriHandler.openUri(LUCTIFY_ISSUES_URL) } },
-            )
-
-            Spacer(Modifier.height(4.dp))
-
             Text(
-                text = "Luctify v$version\nMaintained by Louie (5344Luc) · GPL-3.0",
+                text = "GPL-3.0",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -323,7 +340,7 @@ private fun AppHeaderCard(
                 color = luctifyAccent().copy(alpha = 0.14f),
             ) {
                 Text(
-                    text = stringResource(Res.string.app_tagline),
+                    text = stringResource(Res.string.about_app_subtitle),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.onSurface,
@@ -407,7 +424,7 @@ private fun DeveloperSection(
                         color = colorScheme.onSurface,
                     )
                     Text(
-                        text = stringResource(Res.string.about_developer_role),
+                        text = DEVELOPER_GITHUB_URL.removePrefix("https://"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colorScheme.onSurfaceVariant,
                     )
@@ -595,19 +612,21 @@ private fun SupportSection(
 }
 
 @Composable
-private fun OpenSourceSection(
+private fun AcknowledgmentsSection(
     colorScheme: ColorScheme,
-    onOpenUpstream: () -> Unit,
     onOpenInnerTubeX: () -> Unit,
-    onOpenIssues: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(Res.string.about_credits_section),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Medium,
-            color = colorScheme.primary,
-            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp).semantics { heading() },
+    val developer = stringResource(Res.string.about_developer_name)
+    val acknowledgment = stringResource(Res.string.about_acknowledgments_description, developer)
+    val linkStyle = TextLinkStyles(SpanStyle(color = colorScheme.primary, textDecoration = TextDecoration.Underline))
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AboutLinkCard(
+            title = stringResource(Res.string.about_credits_innertubex_title),
+            description = UPSTREAM_INNERTUBEX_URL.removePrefix("https://"),
+            icon = LuctifyIconsBrand.Github,
+            colorScheme = colorScheme,
+            onClick = onOpenInnerTubeX,
         )
         Surface(
             shape = RoundedCornerShape(22.dp),
@@ -615,158 +634,58 @@ private fun OpenSourceSection(
             border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.4f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = stringResource(Res.string.about_credits_metrolist_open),
-                            onClick = onOpenUpstream,
-                        ).padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = colorScheme.surfaceContainerHighest,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Icon(
-                            imageVector = LuctifyIconsBrand.Github,
-                            contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(Res.string.about_credits_metrolist_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(Res.string.about_credits_metrolist_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = LuctifyIcons.Outlined.ChevronRight,
-                    contentDescription = stringResource(Res.string.about_credits_metrolist_open),
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(Res.string.about_acknowledgments_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = buildAnnotatedString {
+                        append(acknowledgment)
+                        val upstreamStart = acknowledgment.indexOf("Metrolist")
+                        if (upstreamStart >= 0) {
+                            addLink(LinkAnnotation.Url(UPSTREAM_METROLIST_URL, linkStyle), upstreamStart, upstreamStart + "Metrolist".length)
+                        }
+                        val developerStart = acknowledgment.indexOf(developer)
+                        if (developer.isNotEmpty() && developerStart >= 0) {
+                            addLink(LinkAnnotation.Url(DEVELOPER_GITHUB_URL, linkStyle), developerStart, developerStart + developer.length)
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant,
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            modifier = Modifier.fillMaxWidth(),
+    }
+}
+
+@Composable
+private fun AboutLinkCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            role = Role.Button,
-                            onClick = onOpenInnerTubeX,
-                        ).padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = colorScheme.surfaceContainerHighest,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Icon(
-                            imageVector = LuctifyIconsBrand.Github,
-                            contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(Res.string.about_credits_innertubex_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(Res.string.about_credits_innertubex_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = LuctifyIcons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
+            Icon(icon, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(description, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant)
             }
-        }
-        Spacer(Modifier.height(10.dp))
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            role = Role.Button,
-                            onClick = onOpenIssues,
-                        ).padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = colorScheme.primaryContainer,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Icon(
-                            imageVector = LuctifyIcons.Outlined.Info,
-                            contentDescription = null,
-                            tint = colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(Res.string.about_report_issue_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(Res.string.about_report_issue_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = LuctifyIcons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            Icon(LuctifyIcons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }

@@ -1,3 +1,13 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Author: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña
+ *
+ * Original implementation for Luctify.
+ */
+
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.luctify.android.ui.screens
@@ -182,12 +192,11 @@ internal fun KaraokeSongbook(
                 it.copy(collections = it.collections.moveCollection(source, destination))
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
             val columns = if (singer.songbookGrid) (maxWidth.value / 160).toInt().coerceIn(1, 5) else 1
             val draggable = !singer.songbookGrid && singer.collectionSort == CollectionSort.CUSTOM && search.isBlank() && selectedCollections.isEmpty()
             LazyColumn(Modifier.widthIn(max = 1192.dp).fillMaxSize(), state = dashboardState,
                 verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
-                item("title") { BookHomeHeading { edit("") } }
                 item("search") { BookSearchField(search, "Search your songbook") { search = it } }
                 if (search.isBlank()) item("shortcuts") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -200,8 +209,9 @@ internal fun KaraokeSongbook(
                 item("collections-heading") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 49.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (selectedCollections.isEmpty()) "My collections" else "${selectedCollections.size} selected",
-                            Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         if (selectedCollections.isEmpty()) {
+                            IconButton(onClick = { edit("") }) { BookIcon(R.drawable.karaoke_symbol_add, "New collection") }
                             IconButton(onClick = { sortSheet = true }) { BookIcon(R.drawable.karaoke_symbol_sort, "Sort collections") }
                             VerticalDivider(Modifier.height(20.dp))
                             IconButton(onClick = { actions.updateSinger { it.copy(songbookGrid = !it.songbookGrid) } }) {
@@ -331,24 +341,6 @@ internal fun KaraokeSongbook(
         "Remove downloads", { removeMedia = arrayListOf() }) {
         actions.removeDownloads(removeMedia.toSet())
         removeMedia = arrayListOf()
-    }
-}
-
-@Composable
-private fun BookHomeHeading(onCreate: () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val small = maxWidth < 350.dp || LocalDensity.current.fontScale > 1.25f
-        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Songbook", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                if (!small) KaraokeWaveform(Modifier.size(width = 44.dp, height = 29.dp))
-            }
-            FilledTonalButton(onClick = onCreate, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                BookIcon(R.drawable.karaoke_symbol_add, if (small) "New collection" else null, Modifier.size(21.dp))
-                if (!small) Text("New collection", Modifier.padding(start = 4.dp))
-            }
-        }
     }
 }
 

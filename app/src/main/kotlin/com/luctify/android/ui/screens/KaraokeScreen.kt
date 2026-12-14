@@ -1,3 +1,13 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Author: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña
+ *
+ * Original implementation for Luctify.
+ */
+
 @file:OptIn(ExperimentalLayoutApi::class)
 
 package com.luctify.android.ui.screens
@@ -44,6 +54,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
@@ -55,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -127,7 +139,6 @@ internal fun KaraokeMode(
     roomManager: ListenTogetherManager?,
     onOpenRoom: () -> Unit,
     onOpenPlayer: () -> Unit,
-    darkTheme: Boolean,
     showDock: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -153,6 +164,11 @@ internal fun KaraokeMode(
     val connection = LocalPlayerConnection.current
     val queue = connection?.queueState?.collectAsStateWithLifecycle()?.value ?: MusicQueueState()
     val playing = connection?.isPlaying?.collectAsStateWithLifecycle()?.value == true
+    val playbackLoading = connection?.isPlaybackLoading?.collectAsStateWithLifecycle()?.value == true
+    val reconnecting = connection?.isReconnecting?.collectAsStateWithLifecycle()?.value == true
+    val playbackRequested = connection?.wantsPlaybackState?.collectAsStateWithLifecycle()?.value == true
+    val playbackResource = connection?.currentPlaybackResource?.collectAsStateWithLifecycle()?.value
+    val loadingVideo = !guest && (playbackLoading || reconnecting || (playbackRequested && playbackResource == null))
     val connected = connection?.isConnected?.collectAsStateWithLifecycle()?.value == true
     val currentSong = connection?.currentSong?.collectAsStateWithLifecycle()?.value
     LaunchedEffect(activeTab, guest, currentSong?.id, connected) {
@@ -639,14 +655,18 @@ internal fun KaraokeMode(
     val avatar = singer.profilePhoto(profileImageUrl)
     val addSongs = { onSelectTab(KaraokeTab.SEARCH) }
     val hasNext = queue.currentIndex in 0 until queue.entries.lastIndex
-    val queueSong = if (guest) room?.currentTrack?.asGuestSong(0) else currentSong.takeIf {
-        playbackState != PlayerConnection.PlaybackState.ENDED &&
-            (currentTurn == null || currentTurn.id == startedTurnId || currentTurnPlaying)
+    val queueSong = if (guest) room?.currentTrack?.asGuestSong(0) else currentSong
+    val displayedUpcoming = if (guest) upcoming else upcoming.dropWhile { entry ->
+        entry.key == queue.entries.getOrNull(queue.currentIndex)?.key &&
+            queueSong?.karaokeTurn?.id?.let { it == entry.song.karaokeTurn?.id } == true
     }
     val queuePlayback = KaraokeQueuePlayback(
         song = queueSong,
         singerName = queueSong?.queueSingerName()?.takeIf(String::isNotBlank),
         playing = if (guest) room?.isPlaying == true else playing,
+        loading = loadingVideo,
+        reconnecting = reconnecting,
+        error = playbackError,
         connection = connection.takeUnless { guest },
         remotePositionMs = room?.position ?: 0L,
         remoteDurationMs = room?.currentTrack?.duration ?: 0L,
@@ -655,35 +675,33 @@ internal fun KaraokeMode(
         onSkip = connection?.let { player -> player::skipToNext }?.takeIf { !guest && hasNext },
     )
     val dock: (@Composable () -> Unit)? =
-        if (!guest && showDock && activeTab != KaraokeTab.QUEUE && currentSong != null && connection != null) {
+        if (!guest && showDock && currentSong != null && connection != null) {
             {
-                KaraokeMiniPlayer(currentSong, connection, playing, hasNext, onOpenPlayer,
+                KaraokeMiniPlayer(currentSong, connection, playing, loadingVideo, reconnecting, playbackError != null, hasNext, onOpenPlayer,
                     onUpcoming = {
                         if (activeTab == KaraokeTab.SING) showUpcoming = true else bookQuickActions = true
                     },
-                    onSwipeUp = activeTab != KaraokeTab.SING,
                 )
             }
         } else {
             null
         }
 
-    KaraokeTheme(currentSong?.thumbnail, dark = darkTheme, inheritAppTheme = true) {
-        KaraokeTurnReminderEffect(singer, queueSingerId, queueSong, upcoming.firstOrNull(), snackbar) { turnId ->
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        KaraokeTurnReminderEffect(singer, queueSingerId, queueSong, displayedUpcoming.firstOrNull(), snackbar) { turnId ->
             updateBooks(books.updateSinger(singer.id) { it.copy(remindedTurns = (it.remindedTurns + turnId).takeLast(64)) })
         }
         KaraokeScaffold(
             tab = activeTab,
             onSelectTab = onSelectTab,
             compact = compact,
-            railAboveDock = !compact,
-            queueCount = upcoming.size,
+            queueCount = displayedUpcoming.size,
             dock = dock,
             modifier = modifier,
         ) {
             Column(Modifier.fillMaxSize()) {
-                if (activeTab != KaraokeTab.SONGBOOK || selectedShelf == null) KaraokeTitleBar(
-                    singer, avatar, singerMenuExpanded = showSingers, singDashboard = activeTab != KaraokeTab.SEARCH,
+                KaraokeTopAppBar(
+                    singer, avatar, singerMenuExpanded = showSingers,
                     onSwitch = { showSingers = !showSingers },
                     members = room?.users.orEmpty(), hasRoom = room != null, localMemberId = roomUserId,
                     onRoom = {
@@ -747,7 +765,7 @@ internal fun KaraokeMode(
                         }
                         KaraokeTab.QUEUE -> KaraokeQueueScreen(
                             playback = queuePlayback,
-                            entries = upcoming,
+                            entries = displayedUpcoming,
                             singer = singer,
                             singerId = queueSingerId,
                             singers = books.singers.associateBy(KaraokeSinger::id) + listOfNotNull(queueSingerId?.let { it to singer }),

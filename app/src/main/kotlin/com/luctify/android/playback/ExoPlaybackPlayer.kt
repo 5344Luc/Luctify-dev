@@ -1,3 +1,15 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Based on Metrolist.
+ * Modified by: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña (modifications)
+ *
+ * Modifications include Luctify-specific features,
+ * interface redesigns, and functionality enhancements.
+ */
+
 package com.luctify.android.playback
 
 import android.app.AppOpsManager
@@ -720,6 +732,10 @@ class ExoPlaybackPlayer(
     override val shuffleEnabled: StateFlow<Boolean> = queue.shuffleEnabled
     override val currentPlaybackInstanceId: Long get() = currentInstance
     override val loadError: StateFlow<String?> = _loadError.asStateFlow()
+
+    override fun reportQueueLoadError(message: String) {
+        _loadError.value = message
+    }
     override var videoEnabled = false
     override var videoFrameListener: ((Any) -> Unit)? = null
 

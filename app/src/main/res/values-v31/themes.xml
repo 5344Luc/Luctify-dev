@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+Luctify — Music Streaming & Karaoke
+
+Based on Metrolist.
+Modified by: Louie Cabataña
+Email: luc.cabatana5344@outlook.ph
+Copyright (c) 2026 Louie Cabataña (modifications)
+
+Modifications include Luctify-specific features,
+interface redesigns, and functionality enhancements.
+-->
+
 <resources>
     <style name="Theme.Luctify.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/startup_background</item>

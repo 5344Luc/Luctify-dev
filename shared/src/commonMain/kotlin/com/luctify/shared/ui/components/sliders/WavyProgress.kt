@@ -1,4 +1,16 @@
 /*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Based on Metrolist.
+ * Modified by: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña (modifications)
+ *
+ * Modifications include Luctify-specific features,
+ * interface redesigns, and functionality enhancements.
+ */
+
+/*
  * Copyright (C) 2024 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");

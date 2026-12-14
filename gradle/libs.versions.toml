@@ -1,3 +1,13 @@
+# Luctify — Music Streaming & Karaoke
+#
+# Based on Metrolist.
+# Modified by: Louie Cabataña
+# Email: luc.cabatana5344@outlook.ph
+# Copyright (c) 2026 Louie Cabataña (modifications)
+#
+# Modifications include Luctify-specific features,
+# interface redesigns, and functionality enhancements.
+
 [versions]
 androidGradlePlugin = "9.5.3"
 androidNdk = "28.2.13676358"

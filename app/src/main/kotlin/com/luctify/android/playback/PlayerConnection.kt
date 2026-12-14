@@ -1,3 +1,15 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Based on Metrolist.
+ * Modified by: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña (modifications)
+ *
+ * Modifications include Luctify-specific features,
+ * interface redesigns, and functionality enhancements.
+ */
+
 package com.luctify.android.playback
 
 import android.content.ComponentName
@@ -609,7 +621,8 @@ class PlayerConnection(
             }
         }
         scope.launch {
-            service.isReconnecting.collect { _isReconnecting.value = it }
+            combine(service.isReconnecting, service.isKaraokeAutoRetrying) { recovering, retrying -> recovering || retrying }
+                .collect { _isReconnecting.value = it }
         }
         scope.launch {
             service.isQueueLoading.collect { _isQueueLoading.value = it }
@@ -1071,16 +1084,22 @@ class PlayerConnection(
     override fun togglePlayPause() {
         if (deferUntilConnected { togglePlayPause() }) return
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        val service = musicService ?: return
+        val player = service.player
+        if (!_castState.value.isConnected && player.currentSong.value?.karaokeTurn != null &&
+            !service.isKaraokeAutoRetrying.value && !service.isReconnecting.value &&
+            (service.isPlaybackLoading.value ||
+                (player.wantsPlayback && (player.currentPlaybackResource.value == null || player.playbackState == Player.STATE_BUFFERING)))
+        ) return
         val action =
             if (_castState.value.takeIf { it.isConnected }?.isPlaying
-                ?: (musicService?.player?.wantsPlayback == true)
+                ?: player.wantsPlayback
             ) {
                 DcPlaybackAction.PAUSE
             } else {
                 DcPlaybackAction.PLAY
             }
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action), expectedQueue = _queueSnapshot.value)) return
-        val service = musicService ?: return
         if (_castState.value.isConnected) {
             service.toggleCastPlayback()
         } else if (service.player.wantsPlayback) {

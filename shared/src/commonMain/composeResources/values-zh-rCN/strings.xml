@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+Luctify — Music Streaming & Karaoke
+
+Based on Metrolist.
+Modified by: Louie Cabataña
+Email: luc.cabatana5344@outlook.ph
+Copyright (c) 2026 Louie Cabataña (modifications)
+
+Modifications include Luctify-specific features,
+interface redesigns, and functionality enhancements.
+-->
+
 <!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">首页</string>
     <string name="offline_mode">离线模式</string>

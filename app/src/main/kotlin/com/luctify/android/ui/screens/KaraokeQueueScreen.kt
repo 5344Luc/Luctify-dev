@@ -1,11 +1,19 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Author: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña
+ *
+ * Original implementation for Luctify.
+ */
+
 package com.luctify.android.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +49,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +61,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -80,6 +86,9 @@ internal data class KaraokeQueuePlayback(
     val singerName: String?,
     val playing: Boolean,
     val connection: PlayerConnection?,
+    val loading: Boolean = false,
+    val reconnecting: Boolean = false,
+    val error: String? = null,
     val remotePositionMs: Long = 0,
     val remoteDurationMs: Long = 0,
     val onOpen: (() -> Unit)? = null,
@@ -135,12 +144,11 @@ internal fun KaraokeQueueScreen(
     val showReminder = group && (hasPlayback || entries.isNotEmpty())
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
         val twoPanes = maxWidth >= 660.dp || (maxWidth >= 560.dp && maxHeight < 430.dp)
-        val heroVisible by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex <= 1 } }
         LaunchedEffect(focusEntry, twoPanes, rows) {
             val entry = focusEntry ?: return@LaunchedEffect
             val target = rows.indexOfFirst { it.value.key == entry }
             if (target >= 0) {
-                listState.scrollToItem(target + if (twoPanes) 2 else 3 + (if (hasPlayback) 1 else 0) + (if (showReminder) 1 else 0))
+                listState.scrollToItem(target + if (twoPanes) 2 else 2 + (if (hasPlayback) 1 else 0) + (if (showReminder) 1 else 0))
                 onFocusHandled()
             } else if (selected != KaraokeQueueFilter.ALL) {
                 filter = KaraokeQueueFilter.ALL
@@ -150,7 +158,7 @@ internal fun KaraokeQueueScreen(
         }
         val queueContent: LazyListScope.() -> Unit = {
             item("up-next") {
-                QueueSectionHeader(entries.size, onManage)
+                QueueSectionHeader(entries.size, onManage, onAdd)
             }
             item("filters") {
                 if (entries.isNotEmpty()) {
@@ -181,7 +189,6 @@ internal fun KaraokeQueueScreen(
         }
         Column(Modifier.widthIn(max = 1192.dp).fillMaxSize()) {
             if (twoPanes) {
-                QueuePageHeader(playback.playing, onAdd)
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     LazyColumn(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(bottom = 12.dp)) {
@@ -196,11 +203,7 @@ internal fun KaraokeQueueScreen(
                         contentPadding = PaddingValues(bottom = 16.dp), content = queueContent)
                 }
             } else {
-                AnimatedVisibility(visible = hasPlayback && !heroVisible, enter = expandVertically(), exit = ExitTransition.None) {
-                    CollapsedQueuePlayer(playback)
-                }
                 LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
-                    item("page-header") { QueuePageHeader(playback.playing, onAdd) }
                     if (hasPlayback) item("hero") {
                         Box(Modifier.padding(top = 8.dp, bottom = 10.dp)) { NowSingingHeroCard(playback) }
                     }
@@ -211,25 +214,6 @@ internal fun KaraokeQueueScreen(
                     }
                     queueContent()
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QueuePageHeader(playing: Boolean, onAdd: () -> Unit) {
-    val amplitude by animateFloatAsState(if (playing) 1f else 0.65f, label = "Queue waveform")
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val showWaveform = maxWidth >= 280.dp && LocalDensity.current.fontScale < 1.35f
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Queue", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                if (showWaveform) KaraokeWaveform(Modifier.size(width = 52.dp, height = 32.dp), amplitude = amplitude)
-            }
-            FilledTonalButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Icon(LuctifyIcons.Filled.Add, null, Modifier.size(20.dp))
-                Text("Add song", Modifier.padding(start = 5.dp), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -269,44 +253,27 @@ private fun NowSingingHeroCard(playback: KaraokeQueuePlayback) {
                 val amplitude by animateFloatAsState(if (playback.playing) 1f else .50f, label = "Now singing waveform")
                 KaraokeWaveform(Modifier.size(width = 22.dp, height = 17.dp), accent, amplitude)
                 Text(listOfNotNull("Now singing", playback.singerName).joinToString(" • "),
-                    color = foreground, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    color = foreground, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text(credits.title, Modifier.fillMaxWidth(.69f), color = foreground,
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (credits.artist.isNotBlank()) Text(credits.artist, Modifier.fillMaxWidth(.80f), color = accent,
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             QueueProgress(playback, Modifier.padding(top = 6.dp).fillMaxWidth(.62f), accent, foreground, showTime = true)
             if (playback.onToggle != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KaraokePlaybackButton(playback.playing, playback.onToggle, size = 48.dp)
+                    KaraokePlaybackButton(playback.playing, playback.onToggle, size = 48.dp,
+                        loading = playback.loading, reconnecting = playback.reconnecting, retry = playback.error != null)
+                    if (playback.loading) Text(if (playback.reconnecting) "Reconnecting…" else "Loading video",
+                        style = MaterialTheme.typography.labelLarge, color = foreground)
                     IconButton(onClick = { playback.onSkip?.invoke() }, enabled = playback.onSkip != null) {
                         Icon(LuctifyIcons.Rounded.SkipNext, "Next song", tint = foreground.copy(alpha = if (playback.onSkip != null) 1f else .45f))
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollapsedQueuePlayer(playback: KaraokeQueuePlayback) {
-    val song = playback.song ?: return
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).then(if (playback.onOpen != null) Modifier.clickable(onClickLabel = "Open karaoke player",
-                onClick = playback.onOpen) else Modifier), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                KaraokeArtwork(song, Modifier.size(42.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(karaokeDisplay(song).title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    playback.singerName?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    QueueProgress(playback, Modifier.fillMaxWidth().padding(top = 4.dp), colors.primary, colors.onSurface, showTime = false)
+                if (!playback.loading && playback.error != null) {
+                    Text(playback.error, style = MaterialTheme.typography.bodySmall, color = foreground)
                 }
             }
-            playback.onToggle?.let { KaraokePlaybackButton(playback.playing, it, size = 48.dp) }
         }
     }
 }
@@ -367,13 +334,16 @@ private fun PersonalTurnReminder(
 internal fun queueSongCount(count: Int) = "$count ${if (count == 1) "song" else "songs"}"
 
 @Composable
-private fun QueueSectionHeader(count: Int, onManage: () -> Unit) {
+private fun QueueSectionHeader(count: Int, onManage: () -> Unit, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Up next", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Up next", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         AnimatedContent(count, label = "Upcoming song count") { Text(queueSongCount(it), style = MaterialTheme.typography.bodyMedium) }
         IconButton(onClick = onManage) {
             Icon(painterResource(R.drawable.karaoke_symbol_tune), "Manage queue", tint = MaterialTheme.colorScheme.primary)
+        }
+        IconButton(onClick = onAdd) {
+            Icon(painterResource(R.drawable.karaoke_symbol_add), "Add song", tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

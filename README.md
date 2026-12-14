@@ -1,3 +1,15 @@
+<!--
+Luctify — Music Streaming & Karaoke
+
+Based on Metrolist.
+Modified by: Louie Cabataña
+Email: luc.cabatana5344@outlook.ph
+Copyright (c) 2026 Louie Cabataña (modifications)
+
+Modifications include Luctify-specific features,
+interface redesigns, and functionality enhancements.
+-->
+
 <div align="center">
   <h1>Luctify</h1>
   <h3>Shine a light on your sound</h3>

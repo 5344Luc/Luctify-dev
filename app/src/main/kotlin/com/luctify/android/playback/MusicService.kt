@@ -1,3 +1,15 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Based on Metrolist.
+ * Modified by: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña (modifications)
+ *
+ * Modifications include Luctify-specific features,
+ * interface redesigns, and functionality enhancements.
+ */
+
 package com.luctify.android.playback
 
 import android.annotation.SuppressLint
@@ -105,6 +117,7 @@ import com.luctify.shared.discord.discordPlaybackTimestamps
 import com.luctify.shared.discord.resolveDiscordButtonLabel
 import com.luctify.shared.generated.resources.Res
 import com.luctify.shared.generated.resources.playback_unable_to_play_queued_track
+import com.luctify.shared.generated.resources.playback_error_network
 import com.luctify.shared.generated.resources.search_no_results
 import com.luctify.shared.model.RadioQueueChip
 import com.luctify.shared.model.SongItem
@@ -174,6 +187,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
@@ -424,6 +438,11 @@ class MusicService :
 
     val isQueueLoading: StateFlow<Boolean> get() = queueCoordinator.isQueueLoading
     val isReconnecting = MutableStateFlow(false)
+    internal val isKaraokeAutoRetrying = MutableStateFlow(false)
+    private var karaokeAutoRetryJob: Job? = null
+    private var karaokeRetryRequestId: Long? = null
+    private var karaokeRetryAttempts = 0
+    private var karaokeRetryStartPositionMs = 0L
     val isPlaybackLoading: StateFlow<Boolean> get() = queueCoordinator.isPlaybackLoading
     val queueTitle: StateFlow<String?> get() = queueCoordinator.queueTitle
 
@@ -804,7 +823,7 @@ class MusicService :
             val playbackRequired =
                 combine(
                     localPlaybackRequired,
-                    isPlaybackLoading,
+                    combine(isPlaybackLoading, isKaraokeAutoRetrying) { loading, retrying -> loading || retrying },
                     castManager.state,
                     AndroidDeviceConnect.manager.state,
                     AndroidListenTogetherManager.playbackRequired,
@@ -1403,6 +1422,7 @@ class MusicService :
 
         serviceScope.launch {
             player.queuePlaybackRequests.collectLatest { request ->
+                karaokeAutoRetryJob?.cancel()
                 if (shouldHoldCastWakeLocks()) updateCastWakeLocks(true)
                 try {
                     playQueueRequest(request)
@@ -1416,7 +1436,7 @@ class MusicService :
         serviceScope.launch {
             PlaybackNetworkStateStore.state.collect { network ->
                 if (network.connected) {
-                    player.invalidateActiveStreamForNetworkChange()
+                    if (!isKaraokeAutoRetrying.value) player.invalidateActiveStreamForNetworkChange()
                     queueCoordinator.retryPendingRadioBootstrap()
                 }
             }
@@ -1554,7 +1574,7 @@ class MusicService :
         }
     }
 
-    private fun publishTerminalPlaybackError(error: Throwable?) {
+    private fun publishTerminalPlaybackError(error: Throwable?, reason: String? = null) {
         val code = automotivePlaybackErrorCode(error)
         val needsLogin = code == PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED
         player.pause()
@@ -1573,12 +1593,14 @@ class MusicService :
                     )
                 }
             }
-        val message = getString(if (needsLogin) R.string.sign_in_to_youtube_music else R.string.playback_unable_to_play_queued_track)
+        val message = reason ?: getString(if (needsLogin) R.string.sign_in_to_youtube_music else R.string.playback_unable_to_play_queued_track)
+        if (player.currentSong.value?.karaokeTurn != null) player.reportQueueLoadError(message)
         (media3Player as? MediaSessionPlayer)?.setTerminalError(PlaybackException(message, error, code, extras))
     }
 
     private suspend fun skipFailedTrackOrStop(error: Throwable?) {
-        if (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isFollowing ||
+        if (player.currentSong.value?.karaokeTurn != null ||
+            AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isFollowing ||
             consecutiveFailureSkips >= MAX_CONSECUTIVE_FAILURE_SKIPS
         ) {
             publishTerminalPlaybackError(error)
@@ -1690,6 +1712,18 @@ class MusicService :
 
         var failedResource = player.currentPlaybackResource.value
         var hints = song.toAndroidContentHints(wantVideo = failedResource?.hasVideo ?: Settings.shared.videoViewerVisible)
+        val karaokeTurn = song.karaokeTurn
+        val karaokeVideo = karaokeTurn != null && !karaokeTurn.audioOnly && failedResource?.hasVideo == true
+        if (karaokeVideo && Settings.shared.musicVideoQuality == MusicVideoQuality.AUTO) {
+            failedResource?.videoHeight?.takeIf { it > 0 }?.let { height ->
+                hints = hints.copy(maxVideoHeight = minOf(height, hints.maxVideoHeight ?: height))
+            }
+        }
+        fun karaokeVideoHasRecovered(): Boolean =
+            karaokeVideo && player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                player.latestQueuePlaybackRequestId == queueRequestId && player.isPlaying.value &&
+                player.getRealtimePositionMs() > failure.playbackPositionMs
+
         var lastFailure = failure.cause ?: IllegalStateException(failure.message)
         var lastHttpStatusCode = failure.httpStatusCode ?: lastFailure.findMedia3HttpStatusCode()
         var failureCategory =
@@ -1792,6 +1826,8 @@ class MusicService :
                 failureCategory = lastFailure.media3PlaybackFailureCategory()
                 break
             }
+            // A late transport error can outlive its stall. Keep the video if it is progressing again.
+            if (!freshResource.hasVideo && karaokeVideoHasRecovered()) return
 
             var prepareFailure: Throwable? = null
             val recovered =
@@ -1830,7 +1866,7 @@ class MusicService :
             }
 
             failedResource = freshResource
-            hints = song.toAndroidContentHints(wantVideo = freshResource.hasVideo)
+            if (!karaokeVideo) hints = song.toAndroidContentHints(wantVideo = freshResource.hasVideo)
             lastFailure = prepareFailure ?: IllegalStateException("Refreshed stream could not be prepared")
             lastHttpStatusCode = lastFailure.findMedia3HttpStatusCode() ?: lastFailure.findPlaybackHttpStatusCode()
             failureCategory =
@@ -1872,6 +1908,7 @@ class MusicService :
                                     excludedProfiles = excluded,
                                 )
                             }
+                        if (!fresh.hasVideo && karaokeVideoHasRecovered()) return@recover true
                         val committed =
                             player.prepareAndPlay(
                                 song = song,
@@ -1886,7 +1923,7 @@ class MusicService :
                                 },
                                 onPrepareFailure = { error ->
                                     error?.let { lastFailure = it }
-                                    hints = song.toAndroidContentHints(wantVideo = fresh.hasVideo)
+                                    if (!karaokeVideo) hints = song.toAndroidContentHints(wantVideo = fresh.hasVideo)
                                 },
                                 recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                                 seekSource =
@@ -1919,6 +1956,7 @@ class MusicService :
             player.latestQueuePlaybackRequestId == queueRequestId &&
             player.currentSong.value?.id == videoId
         ) {
+            if (karaokeVideoHasRecovered()) return
             Timber.tag(TAG).e("Stream recovery exhausted type=%s", lastFailure::class.simpleName)
             PlaybackErrorReporter.report(
                 lastFailure,
@@ -1947,6 +1985,12 @@ class MusicService :
                     ),
                 error = lastFailure,
             )
+            val resumePosition = player.getRealtimePositionMs()
+            if (scheduleKaraokeAutoRetry(song, queueRequestId, resumePosition, failureCategory, networkFailure)) {
+                player.finishInterruptedPlayback(failedPlaybackInstanceId, resumePosition)
+                streamRecoveryBudget = null
+                return
+            }
             if (networkFailure) player.pause()
             player.finishInterruptedPlayback(failedPlaybackInstanceId, player.getRealtimePositionMs())
             streamRecoveryBudget = null
@@ -1961,7 +2005,8 @@ class MusicService :
             ) {
                 skipFailedTrackOrStop(lastFailure)
             } else {
-                publishTerminalPlaybackError(lastFailure)
+                publishTerminalPlaybackError(lastFailure,
+                    if (networkFailure && song.karaokeTurn != null) getString(Res.string.playback_error_network) else null)
             }
         }
     }
@@ -2377,6 +2422,12 @@ class MusicService :
         if (!isCurrentRequest(playbackSong.id, expectedWantVideo = wantVideo)) return false
         if (!started) {
             if (stagedShouldCommit != null) return false
+            if (scheduleKaraokeAutoRetry(
+                    playbackSong, request.requestId, player.getRealtimePositionMs(),
+                    PlaybackFailureClassifier.fromThrowable(playbackFailure),
+                    networkFailure = !PlaybackNetworkStateStore.current.connected,
+                )
+            ) return false
             if (!PlaybackNetworkStateStore.current.connected) {
                 if (!playbackSong.isLocal && !playbackSong.id.startsWith("local_") &&
                     karaokeVideoDownloads.resource(playbackSong, wantVideo = false) == null &&
@@ -2418,7 +2469,7 @@ class MusicService :
             ) {
                 skipFailedTrackOrStop(playbackFailure)
             } else {
-                publishTerminalPlaybackError(playbackFailure)
+                publishTerminalPlaybackError(playbackFailure, errorReason.takeIf { playbackSong.karaokeTurn != null })
             }
             return false
         }
@@ -2455,6 +2506,14 @@ class MusicService :
         sessionId: Long,
         request: QueuePlaybackRequest,
     ) {
+        if (request.song.karaokeTurn != null) {
+            if (isCurrentQueueRequest(sessionId, request)) {
+                if (!scheduleKaraokeAutoRetry(request.song, request.requestId, player.getRealtimePositionMs(), PlaybackFailureCategory.NETWORK)) {
+                    publishTerminalPlaybackError(null, getString(Res.string.playback_error_network))
+                }
+            }
+            return
+        }
         val available = audioCacheManager.cachedSongIds(player.songQueue.value.mapTo(mutableSetOf()) { it.id })
         // Read the queue after the lookup suspends, so a queue move meanwhile cannot shift the chosen index.
         val songs = player.songQueue.value
@@ -2474,6 +2533,54 @@ class MusicService :
         } else {
             player.pause()
         }
+    }
+
+    private fun scheduleKaraokeAutoRetry(
+        song: SongItem,
+        requestId: Long,
+        positionMs: Long,
+        category: PlaybackFailureCategory,
+        networkFailure: Boolean = false,
+    ): Boolean {
+        val turnId = song.karaokeTurn?.id ?: return false
+        if (!networkFailure && !canRetryKaraokeStream(category)) return false
+        val sessionId = queueCoordinator.queueSessionId
+        fun isCurrent(): Boolean =
+            player.wantsPlayback && player.latestQueuePlaybackRequestId == requestId &&
+                queueCoordinator.queueSessionId == sessionId &&
+                player.songQueue.value.getOrNull(player.currentMediaItemIndex.value)?.karaokeTurn?.id == turnId &&
+                !castManager.state.value.isConnected && !AndroidListenTogetherManager.isGuestPlaybackLocked &&
+                !AndroidDeviceConnect.manager.remote.isActive
+
+        if (!isCurrent()) return false
+        if (karaokeAutoRetryJob?.isActive == true) return true
+        if (karaokeRetryRequestId != requestId || positionMs - karaokeRetryStartPositionMs >= HEALTHY_PLAYBACK_THRESHOLD_MS) {
+            karaokeRetryAttempts = 0
+            karaokeRetryStartPositionMs = positionMs
+        }
+        if (karaokeRetryAttempts >= 3) return false
+
+        isKaraokeAutoRetrying.value = true
+        karaokeAutoRetryJob = serviceScope.launch {
+            try {
+                delay(1_000L shl karaokeRetryAttempts)
+                combine(PlaybackNetworkStateStore.state, player.wantsPlaybackState, player.queueState, castManager.state) { network, _, _, _ ->
+                    network.connected || !isCurrent()
+                }.first { it }
+                if (!isCurrent()) return@launch
+                karaokeAutoRetryJob = null
+                isKaraokeAutoRetrying.value = false
+                karaokeRetryAttempts++
+                player.skipToQueueItem(player.currentMediaItemIndex.value, positionMs = positionMs, resumePlayback = true)
+                karaokeRetryRequestId = player.latestQueuePlaybackRequestId
+            } finally {
+                if (karaokeAutoRetryJob === coroutineContext[Job]) {
+                    karaokeAutoRetryJob = null
+                    isKaraokeAutoRetrying.value = false
+                }
+            }
+        }
+        return true
     }
 
     private fun isCurrentQueueRequest(

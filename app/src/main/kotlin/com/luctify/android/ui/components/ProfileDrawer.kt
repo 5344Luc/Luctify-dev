@@ -1,3 +1,13 @@
+/*
+ * Luctify — Music Streaming & Karaoke
+ *
+ * Author: Louie Cabataña
+ * Email: luc.cabatana5344@outlook.ph
+ * Copyright (c) 2026 Louie Cabataña
+ *
+ * Original implementation for Luctify.
+ */
+
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package com.luctify.android.ui.components
@@ -102,6 +112,7 @@ import com.luctify.shared.generated.resources.profile_backup_sync
 import com.luctify.shared.generated.resources.profile_change_photo
 import com.luctify.shared.generated.resources.profile_connect_account
 import com.luctify.shared.generated.resources.profile_drawer_footer
+import com.luctify.shared.generated.resources.profile_drawer_footer_maintainer
 import com.luctify.shared.generated.resources.profile_edit_local_name
 import com.luctify.shared.generated.resources.profile_google_warning_continue
 import com.luctify.shared.generated.resources.profile_google_warning_message
@@ -463,6 +474,7 @@ internal fun ProfileDrawerContent(
     onToggleKaraokeMode: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val uriHandler = LocalUriHandler.current
 
     Column(
         modifier =
@@ -811,19 +823,25 @@ internal fun ProfileDrawerContent(
 
         Spacer(Modifier.height(14.dp))
 
-        // f. Centered footer
-        Text(
-            text = stringResource(Res.string.profile_drawer_footer, versionName),
-            fontSize = 13.sp,
-            color = colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onFooterClick)
-                    .padding(vertical = 8.dp),
-        )
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = stringResource(Res.string.profile_drawer_footer, versionName),
+                style = MaterialTheme.typography.labelLarge,
+                color = colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onFooterClick)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+            Text(
+                text = stringResource(Res.string.profile_drawer_footer_maintainer),
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) {
+                    runCatching { uriHandler.openUri("https://github.com/5344Luc") }
+                }.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 
