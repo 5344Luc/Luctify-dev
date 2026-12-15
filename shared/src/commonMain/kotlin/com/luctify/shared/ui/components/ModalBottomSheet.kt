@@ -94,6 +94,7 @@ fun ModalBottomSheet(
     contentWindowInsets: @Composable () -> WindowInsets = { WindowInsets.safeDrawing },
     properties: ModalBottomSheetProperties = ModalBottomSheetProperties(),
     gesturesEnabled: Boolean = true,
+    collapseOnBack: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val requestedVisible = popupSheetVisibility(isVisible, sheetState.isVisible)
@@ -161,7 +162,13 @@ fun ModalBottomSheet(
     val scrimAlpha by animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
     val containers = LocalNavigationContainerState.current
     remember { containers?.takePopupSource() }
-    ModalSheetDialog(onDismissRequest = dismissSheet, properties = properties, contentColor = contentColor) { backProgress ->
+    ModalSheetDialog(
+        onDismissRequest = {
+            if (collapseOnBack && sheetState.canCollapse) sheetState.collapse() else dismissSheet()
+        },
+        properties = properties,
+        contentColor = contentColor,
+    ) { backProgress ->
         CompositionLocalProvider(LocalDensity provides density) {
             Box(Modifier.fillMaxSize().blockInput(!requestedVisible || !sheetState.acceptsInput)) {
                 Box(

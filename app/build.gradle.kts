@@ -39,6 +39,7 @@ import org.objectweb.asm.Opcodes
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.util.Locale
+import java.util.Properties
 import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.transform.TransformerFactory
@@ -251,6 +252,22 @@ val bundledLanguageTags =
         .toList()
         .also { require(it.isNotEmpty()) { "No bundled language resources were found" } }
 
+val cloudProperties = Properties().apply {
+    val localFile = rootProject.file("local.properties")
+    if (localFile.isFile) localFile.inputStream().use { load(it) }
+}
+
+fun cloudSetting(name: String): String {
+    val value = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+        ?: cloudProperties.getProperty(name, "")
+    return value.trim().also {
+        require(it.none { ch -> ch.isISOControl() || ch == '"' || ch == '\\' }) { "Invalid $name format" }
+        if (name == "SUPABASE_KEY") {
+            require(it.isEmpty() || it.startsWith("sb_publishable_")) { "Use only a Supabase publishable key" }
+        }
+    }
+}
+
 android {
     namespace = "com.luctify.android"
     compileSdk {
@@ -268,8 +285,11 @@ android {
         applicationId = "com.luctify.music"
         minSdk = 24
         targetSdk = 37
-        versionCode = 4030002
+        versionCode = 4030004
         versionName = appVersion
+        for (name in listOf("SUPABASE_URL", "SUPABASE_KEY")) {
+            buildConfigField("String", name, "\"${cloudSetting(name)}\"")
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

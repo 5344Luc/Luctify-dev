@@ -632,7 +632,7 @@ private fun SettingsHomeList(
         state = listState,
         modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 16.dp else 4.dp),
+        verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 8.dp else 4.dp),
     ) {
         item("search") {
             SettingsSearchField(
@@ -718,6 +718,7 @@ private fun SettingsPageList(
             ?.items
             ?.singleOrNull()
             ?.takeIf { it.control == SettingsControl.MAIN_SWITCH }
+    val showPersonalization = page.id == SettingsPageId.APPEARANCE && page.groups.any { it.id == "karaoke" }
     val highlightedGroupIndex =
         groups.indexOfFirst { group -> group.items.any { it.id == highlightedItemId } }.let { index ->
             when {
@@ -737,7 +738,7 @@ private fun SettingsPageList(
             }
         }
     LaunchedEffect(page.id, highlightedItemId, highlightedGroupIndex) {
-        if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex)
+        if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex + if (showPersonalization) 1 else 0)
     }
     val hasPreview = page.id == SettingsPageId.LYRICS
     val fixedPreview = hasPreview && !LocalIsTv.current
@@ -745,6 +746,7 @@ private fun SettingsPageList(
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (fixedPreview) contentPadding.calculateTopPadding() else 0.dp)) {
         val previewHeight = minOf(300.dp, maxHeight * 0.4f)
         val listContent: LazyListScope.() -> Unit = {
+            if (showPersonalization) item("preview") { PersonalizationPreview() }
             groups.forEachIndexed { groupIndex, group ->
                 item("heading_${group.id}", contentType = "heading") {
                     AnimatedVisibility(
@@ -782,7 +784,7 @@ private fun SettingsPageList(
                         Box(
                             Modifier
                                 .padding(horizontal = 16.dp)
-                                .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
+                                .padding(bottom = if (index == group.items.lastIndex) 0.dp else if (showPersonalization) 1.dp else 4.dp),
                         ) {
                             SettingsItemRow(
                                 item =
@@ -990,19 +992,20 @@ private fun SettingsRootGroup(
             text = group.title,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp, bottom = 8.dp),
         )
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             group.pages.forEachIndexed { index, pageId ->
                 registry[pageId]?.let { page ->
                     SettingsNavigationRow(
                         title = page.title,
-                        subtitle = page.subtitle,
+                        subtitle = null,
                         icon = page.icon,
+                        badgeIndex = pageId.ordinal,
                         customIcon = customPageIcons[pageId],
                         first = index == 0,
                         last = index == group.pages.lastIndex,
@@ -1024,6 +1027,7 @@ internal fun SettingsNavigationRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     customIcon: (@Composable (Color) -> Unit)? = null,
+    badgeIndex: Int? = null,
     iconSize: Dp = 24.dp,
     iconTint: Color? = null,
     titleFontSize: TextUnit = TextUnit.Unspecified,
@@ -1043,25 +1047,29 @@ internal fun SettingsNavigationRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 72.dp)
+                .heightIn(min = if (badgeIndex == null) 72.dp else 52.dp)
                 .then(focusModifier(shape))
                 .clip(shape)
                 .background(containerColor)
                 .focusOutline(shape)
                 .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = if (badgeIndex == null) 16.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val resolvedIconTint = iconTint ?: MaterialTheme.colorScheme.onSurfaceVariant
-        Box(
-            modifier = Modifier.size(iconSize + 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        val drawIcon: @Composable (Color) -> Unit = { tone ->
+            val resolvedIconTint = iconTint ?: tone
             if (customIcon != null) {
                 customIcon(resolvedIconTint)
             } else {
                 Icon(icon, null, tint = resolvedIconTint, modifier = Modifier.size(iconSize))
             }
+        }
+        if (badgeIndex == null) {
+            Box(Modifier.size(iconSize + 8.dp), contentAlignment = Alignment.Center) {
+                drawIcon(MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            TonalBadge(badgeIndex, drawIcon)
         }
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1104,7 +1112,7 @@ internal fun SettingsItemGroup(
                     text = group.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() },
                 )
                 group.description?.let {
@@ -1212,7 +1220,7 @@ private fun SettingsItemRow(
                 Modifier
                     .bringIntoViewRequester(bringIntoViewRequester)
                     .fillMaxWidth()
-                    .heightIn(min = 72.dp)
+                    .heightIn(min = 52.dp)
                     .clip(shape)
                     .background(background)
                     .focusOutline(shape)
@@ -1243,9 +1251,13 @@ private fun SettingsItemRow(
                                     },
                             )
                         },
-                    ).padding(horizontal = 16.dp, vertical = 16.dp),
+                    ).padding(horizontal = 16.dp, vertical = if (item.badge != null) 6.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            item.badge?.let { badge ->
+                TonalBadge(item.destination?.ordinal ?: 1, badge)
+                Spacer(Modifier.width(14.dp))
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -1376,11 +1388,11 @@ private fun NavigationPaneItem(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        TonalBadge(page.id.ordinal) { tint ->
             Icon(
                 imageVector = page.icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = tint,
                 modifier = Modifier.size(24.dp),
             )
         }

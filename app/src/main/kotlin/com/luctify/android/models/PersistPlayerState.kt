@@ -63,6 +63,7 @@ data class PersistPlayerState(
     val radioQueueChips: List<PersistRadioQueueChip> = emptyList(),
     val radioQueueSelectedChipId: String? = null,
     val radioQueueContinuation: String? = null,
+    val radioQueueContinuationClassic: Boolean? = null,
     val radioQueuePlaylistId: String? = null,
     val radioQueueParams: String? = null,
     val radioQueueExplicitFeed: Boolean? = null,

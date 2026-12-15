@@ -97,6 +97,7 @@ internal fun KaraokeSearch(
     var submitted by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(KaraokeSearchFilter.ALL) }
     var genreName by rememberSaveable { mutableStateOf<String?>(null) }
+    val visibleSearches = if (com.luctify.shared.settings.Settings.shared.personalizeRecent) singer.recentSearches else emptyList()
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showGenres by rememberSaveable { mutableStateOf(false) }
     var historySettings by rememberSaveable { mutableStateOf(false) }
@@ -266,7 +267,7 @@ internal fun KaraokeSearch(
                         style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 6.dp))
                 }
                 if (term.isBlank()) {
-                    if (singer.recentSearches.isNotEmpty()) {
+                    if (visibleSearches.isNotEmpty()) {
                         item("recent-heading") {
                             SearchSection("Recent searches") {
                                 FilledTonalButton(onClick = { onHistoryChange { it.copy(recentSearches = emptyList()) } },
@@ -276,19 +277,19 @@ internal fun KaraokeSearch(
                                 }
                             }
                         }
-                        items(singer.recentSearches.take(if (showHistory) 30 else 3), key = { "recent:$it" }) { recent ->
+                        items(visibleSearches.take(if (showHistory) 30 else 3), key = { "recent:$it" }) { recent ->
                             SearchHistoryRow(recent, { submit(recent, searchGenres.firstOrNull { it.label == recent }) }) {
                                 onHistoryChange { it.copy(recentSearches = it.recentSearches - recent) }
                             }
                         }
-                        if (singer.recentSearches.size > 3) item("more-history") {
+                        if (visibleSearches.size > 3) item("more-history") {
                             TextButton(onClick = { showHistory = !showHistory }) { Text(if (showHistory) "Show less" else "Show more") }
                         }
                     }
                     item("genre-heading") {
                         SearchSection("Browse by genre") {
                             TextButton(onClick = { showGenres = !showGenres }) { Text(if (showGenres) "Show less" else "Show all") }
-                            if (singer.recentSearches.isEmpty()) IconButton(onClick = { historySettings = true }) {
+                            if (visibleSearches.isEmpty()) IconButton(onClick = { historySettings = true }) {
                                 BookIcon(R.drawable.karaoke_symbol_more_vert, "Search history settings")
                             }
                         }
@@ -299,7 +300,7 @@ internal fun KaraokeSearch(
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
-                    if (recommended.isNotEmpty()) {
+                    if (com.luctify.shared.settings.Settings.shared.personalizeSuggest && recommended.isNotEmpty()) {
                         item("discovery-heading") { SearchSection("For you") }
                         items(recommended, key = { "recommended:${it.id}" }) { song ->
                             SearchResultRow(song, downloadedIds, pending, onActions, onQueue, compact = true)
@@ -309,7 +310,7 @@ internal fun KaraokeSearch(
                     item("submit") {
                         SearchSuggestion(term, "Search karaoke", R.drawable.karaoke_symbol_search) { submit(term) }
                     }
-                    val recentMatches = singer.recentSearches.filter { !it.equals(term, true) && it.contains(term, true) }.take(3)
+                    val recentMatches = visibleSearches.filter { !it.equals(term, true) && it.contains(term, true) }.take(3)
                     items(recentMatches, key = { "suggested:$it" }) { recent ->
                         SearchHistoryRow(recent, { submit(recent) }) { onHistoryChange { it.copy(recentSearches = it.recentSearches - recent) } }
                     }

@@ -563,6 +563,7 @@ fun PlayerScreen(
     onPlayPauseFocusRequested: () -> Unit = {},
     onLyricsVisibleChange: (Boolean) -> Unit = {},
     isScreenVisible: Boolean = true,
+    onShowKaraokeOptions: (() -> Unit)? = null,
 ) {
     val isPlayerContentVisible by remember(bottomSheetState) {
         derivedStateOf { bottomSheetState.value > bottomSheetState.collapsedBound && !bottomSheetState.isCollapsed }
@@ -677,6 +678,10 @@ fun PlayerScreen(
             )
 
     var showPlayerMenu by remember { mutableStateOf(false) }
+    val openPlayerOptions = {
+        if (isKaraokeMode) onShowKaraokeOptions?.invoke() else showPlayerMenu = true
+        Unit
+    }
     var showSongDetails by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
@@ -1368,7 +1373,7 @@ fun PlayerScreen(
                                 onShareSong = shareDisplayedSong,
                                 onAltShareSong = { copyDisplayedSongLink() },
                                 onToggleFullscreen = viewModel::toggleFullscreen,
-                                onShowPlayerMenu = { showPlayerMenu = true },
+                                onShowPlayerMenu = openPlayerOptions,
                                 onShowSleepTimer = { showSleepTimerDialog = true },
                                 onOpenCast = openCastDialog,
                                 isCasting = castState.isConnected,
@@ -1399,7 +1404,7 @@ fun PlayerScreen(
                                     onShowSleepTimer = { showSleepTimerDialog = true },
                                     onShowLyricsMenu = { showLyricsMenu = true },
                                     onOpenQueue = ::openQueueSheet,
-                                    onShowPlayerMenu = { showPlayerMenu = true },
+                                    onShowPlayerMenu = openPlayerOptions,
                                     onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                     onShareSong = { shareDisplayedSong() },
                                     onAltShareSong = { copyDisplayedSongLink() },
@@ -1446,7 +1451,7 @@ fun PlayerScreen(
                                     onShowSleepTimer = { showSleepTimerDialog = true },
                                     onShowLyricsMenu = { showLyricsMenu = true },
                                     onOpenQueue = ::openQueueSheet,
-                                    onShowPlayerMenu = { showPlayerMenu = true },
+                                    onShowPlayerMenu = openPlayerOptions,
                                     onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                     onShareSong = { shareDisplayedSong() },
                                     onAltShareSong = { copyDisplayedSongLink() },
@@ -2323,7 +2328,7 @@ fun PlayerScreen(
                                                 },
                                                 onShowPlayerMenu = {
                                                     hapticManager.perform(HapticEvent.PRESS)
-                                                    showPlayerMenu = true
+                                                    openPlayerOptions()
                                                 },
                                                 buttonColor = textBackgroundColor,
                                                 onButtonColor = vintageOnButtonColor(textBackgroundColor),
@@ -2677,7 +2682,7 @@ fun PlayerScreen(
                                             onToggleRepeat = viewModel::toggleRepeat,
                                             navigationBarBottomPadding = navigationBarBottomPadding,
                                             onOpenQueue = ::openQueueSheet,
-                                            onShowPlayerMenu = { showPlayerMenu = true },
+                                            onShowPlayerMenu = openPlayerOptions,
                                             isLyricsVisible = uiState.isLyricsVisible,
                                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                             isVideoAvailable = uiState.isVideoAvailable,
@@ -2817,7 +2822,7 @@ fun PlayerScreen(
                         }
                     }
 
-                    PopupVisibility(visible = showPlayerMenu) {
+                    PopupVisibility(visible = showPlayerMenu && !isKaraokeMode) {
                         platform.PlayerMenu(
                             viewModel = viewModel,
                             onDismiss = { showPlayerMenu = false },

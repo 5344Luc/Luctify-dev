@@ -128,6 +128,7 @@ internal class AndroidDeviceConnectPlayback(
                 if (playbackReleased || !shouldCommit()) return@withContext
                 val desired = snapshot.playback
                 val desiredQueue = desired.queue
+                if (!desiredQueue.displayedItems.all(PlaybackMode.selected()::accepts)) return@withContext
                 val song = desiredQueue.displayedItems.getOrNull(desiredQueue.currentIndex)
                 val previousQueue = player.queueSnapshot()
                 val trackChanged =

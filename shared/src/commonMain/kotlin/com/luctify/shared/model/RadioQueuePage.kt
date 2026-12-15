@@ -37,6 +37,15 @@ fun varyRadioRecommendations(
     random: Random = Random.Default,
 ): List<SongItem> = if (classic) songs else songs.shuffled(random)
 
+// Context is per performance. Never blacklist a media ID shared by two modes.
+private val karaokeVersion = Regex(
+    """(?i)\b(karaoke|videoke|minus[ -]?one|sing[ -]?along version|backing track)\b""",
+)
+
+fun SongItem.isMusicRecommendation(): Boolean =
+    karaokeTurn == null && id.isNotBlank() && !isUnavailable && !isPodcast &&
+        !karaokeVersion.containsMatchIn(title)
+
 fun buildRadioQueueRecommendations(
     songs: List<SongItem>,
     queuedSongIds: Set<String>,
@@ -46,7 +55,7 @@ fun buildRadioQueueRecommendations(
 ): List<SongItem> =
     songs
         .asSequence()
-        .filter { it.id.isNotBlank() }
+        .filter { it.isMusicRecommendation() }
         .filterNot { songsOnly && (it.isVideoSong || it.isPodcast) }
         .filterNot(isBlocked)
         .filterNot { it.id in queuedSongIds }

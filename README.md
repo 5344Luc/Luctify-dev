@@ -53,6 +53,17 @@ interface redesigns, and functionality enhancements.
 - Download the latest signed APK from [GitHub Releases](https://github.com/5344Luc/Luctify/releases/latest).
 - See what's new in [CHANGELOG.md](CHANGELOG.md).
 
+## Optional cloud sync setup
+
+For Android builds with cloud sync, add these entries to the ignored root `local.properties` file and fill in your own project URL and publishable key.
+
+```properties
+SUPABASE_URL=
+SUPABASE_KEY=
+```
+
+Nonempty environment variables with the same names take precedence for CI builds. Without both values, cloud sign-in is unavailable. The APK contains these values, so use only a publishable key and protect data with Row Level Security. Keep provider secrets and service-role keys out of Android builds.
+
 ## Support Luctify
 
 Luctify is free and open-source under **GPL-3.0**. Support Luctify's ongoing Android development on Ko-fi:

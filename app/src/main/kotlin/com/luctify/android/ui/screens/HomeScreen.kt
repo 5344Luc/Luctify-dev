@@ -101,6 +101,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luctify.android.LocalMiniPlayerBottomInset
 import com.luctify.android.LocalStartupPresentation
+import com.luctify.android.data.PlayHistoryRepository
+import com.luctify.android.playback.pulseQueue
+import com.luctify.android.playback.musicCandidates
+import com.luctify.shared.generated.resources.pulse_unavailable
+import com.luctify.shared.generated.resources.retry
+import com.luctify.shared.generated.resources.cancel
+import kotlinx.coroutines.launch
 import com.luctify.android.playback.LocalPlayerConnection
 import com.luctify.android.ui.component.AdaptiveModalBottomSheet
 import com.luctify.android.ui.component.tabContentTopPadding
@@ -314,12 +321,44 @@ fun HomeScreen(
     val initialTvFocusRequester = remember { FocusRequester() }
     RequestTvFocus(initialTvFocusRequester, enabled = rootActive && !showTopRefreshIndicator)
 
+    val history: PlayHistoryRepository = koinInject()
+    var pulseJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var pulseFailed by remember { mutableStateOf(false) }
+    fun playPulse() {
+        val connection = playerConnection ?: return
+        if (Settings.shared.restoreKaraoke) return
+        pulseJob?.cancel()
+        val generation = connection.playbackGeneration
+        pulseJob = scope.launch {
+            val songs = pulseQueue(database, history, uiState.loadedHomeSongs(), isOffline, isHomeItemEnabled)
+            if (generation != connection.playbackGeneration || Settings.shared.restoreKaraoke) return@launch
+            if (songs.isEmpty()) {
+                pulseFailed = true
+            } else {
+                connection.playQueue(songs, songs.indices.random(), queueTitle = shuffleText,
+                    shuffleModeEnabled = true, startPlaying = true)
+            }
+        }
+    }
+    if (pulseFailed) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pulseFailed = false },
+            text = { Text(stringResource(Res.string.pulse_unavailable)) },
+            confirmButton = {
+                TextButton(onClick = { pulseFailed = false; playPulse() }) { Text(stringResource(Res.string.retry)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pulseFailed = false }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
+
     fun shuffleHomeContent() {
         if (playerConnection == null) {
             Toast.makeText(context, playerNotReadyText, Toast.LENGTH_SHORT).show()
             return
         }
-        val songs = uiState.loadedHomeSongs().filter(isHomeItemEnabled)
+        val songs = musicCandidates(uiState.loadedHomeSongs(), isHomeItemEnabled)
         if (songs.isEmpty()) {
             Toast.makeText(context, noPlayableItemsText, Toast.LENGTH_SHORT).show()
             return
@@ -367,7 +406,7 @@ fun HomeScreen(
             },
             onItemLongClick = { selectedMenuItem = it },
             onShuffleSongs = { songs -> playerConnection?.shuffleQueue(songs, queueTitle = sharedText.shuffle) },
-            onPlaySongs = { songs -> playerConnection?.playQueue(songs, queueTitle = sharedText.quickPicks) },
+            onPlaySongs = { songs -> musicCandidates(songs, isHomeItemEnabled).takeIf { it.isNotEmpty() }?.let { playerConnection?.playQueue(it, queueTitle = sharedText.quickPicks) } },
             onLibraryClick = onNavigateToLibrary,
             onLocalShelfClick = onNavigateToHomeSection,
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
@@ -467,7 +506,7 @@ fun HomeScreen(
                             item(key = "luctify_pulse_hero") {
                                 LuctifyPulseCard(
                                     selectedMood = selectedChip?.title,
-                                    onPlayPulse = ::shuffleHomeContent,
+                                    onPlayPulse = ::playPulse,
                                     onRecognizeMusic = onNavigateToRecognition.takeUnless { isTv },
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                                 )

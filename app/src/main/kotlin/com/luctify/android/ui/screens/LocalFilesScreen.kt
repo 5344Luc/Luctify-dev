@@ -849,7 +849,7 @@ private fun LocalAudioTrackRow(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val artistText = track.song.artists.joinToString { it.name }
-    val durationText = formatLocalDuration(track.song.duration)
+    val durationText = if (Settings.shared.personalizeLocal) formatLocalDuration(track.song.duration) else null
     var menuExpanded by remember { mutableStateOf(false) }
 
     Row(

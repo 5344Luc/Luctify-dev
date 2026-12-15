@@ -129,6 +129,7 @@ fun AdaptiveModalBottomSheet(
     contentWindowInsets: @Composable () -> WindowInsets = { WindowInsets.safeDrawing },
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
     gesturesEnabled: Boolean = true,
+    collapseOnBack: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalIsTv.current) {
@@ -179,6 +180,7 @@ fun AdaptiveModalBottomSheet(
             contentWindowInsets = contentWindowInsets,
             properties = properties,
             gesturesEnabled = gesturesEnabled,
+            collapseOnBack = collapseOnBack,
             content = {
                 ApplyPlayerImmersiveMode()
                 content()

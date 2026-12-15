@@ -83,6 +83,10 @@ internal class AndroidListeningHistory(
         newPlayback: Boolean,
     ) {
         if (!enabled) return
+        if (song?.karaokeTurn != null) {
+            if (lastListeningSong != null) finishSession()
+            return
+        }
         if (newPlayback || song?.id != listeningSongId) {
             finishSession()
             lastListeningSong = song
@@ -103,7 +107,7 @@ internal class AndroidListeningHistory(
         listeningSongId = null
         listeningClock.reset()
         listeningIsPlaying = false
-        if (song != null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L) {
+        if (song != null && song.karaokeTurn == null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L) {
             val previousWrite = pendingWrite
             pendingWrite =
                 writerScope.launch {

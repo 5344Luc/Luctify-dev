@@ -376,7 +376,9 @@ private fun BookShortcut(title: String, count: Int, art: Int, icon: Int, modifie
             Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp).align(Alignment.BottomStart)) {
                 BookIcon(icon, modifier = Modifier.size(27.dp), tint = foreground)
                 Text(title, style = MaterialTheme.typography.titleMedium, color = foreground, fontWeight = FontWeight.Bold)
-                Text(queueSongCount(count), style = MaterialTheme.typography.bodyMedium, color = foreground)
+                if (com.luctify.shared.settings.Settings.shared.personalizeCounts) {
+                    Text(queueSongCount(count), style = MaterialTheme.typography.bodyMedium, color = foreground)
+                }
             }
         }
     }
@@ -399,7 +401,7 @@ private fun BookCollectionTile(
     val shape = RoundedCornerShape(16.dp)
     val artwork: @Composable (Modifier) -> Unit = { cover ->
         Box(cover.clip(shape)) {
-            CollectionCoverArtwork(collection, Modifier.matchParentSize())
+            CollectionCoverArtwork(collection, Modifier.matchParentSize().clip(com.luctify.shared.ui.utils.artistArtworkShape(collection.id)))
             if (collection.pinned || selected) Surface(Modifier.align(Alignment.TopEnd).padding(6.dp),
                 shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
                 if (selected) Icon(LuctifyIcons.Filled.Check, "Selected", Modifier.padding(4.dp).size(15.dp))

@@ -2246,7 +2246,7 @@ class ExoPlaybackPlayer(
         resource: PlaybackResource,
         reporter: YouTubePlaybackReporter,
     ) {
-        if (!isCurrentNext(candidate, token)) return
+        if (!isCurrentNext(candidate, token) || nextPlaylistSourceSong?.karaokeTurn != null || nextPlaylistSong?.karaokeTurn != null) return
         reporter.onPlaybackSample(
             playbackInstanceId = token.playerInstanceId,
             resource = resource,
@@ -3297,7 +3297,7 @@ class ExoPlaybackPlayer(
             lastAudioPositionLogMs = now
             recordPlaybackState("Android audio position sample.", mapOf("positionSampleElapsedRealtimeMs" to now.toString()))
         }
-        if (reportSample &&
+        if (reportSample && currentSongValue?.karaokeTurn == null &&
             (
                 lastReportedInstance != currentInstance ||
                     lastReportingSampleAtMs == Long.MIN_VALUE ||

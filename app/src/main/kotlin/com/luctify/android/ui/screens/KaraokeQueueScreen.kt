@@ -374,7 +374,7 @@ private fun QueueSongRow(
         Row(Modifier.fillMaxWidth().heightIn(min = 59.dp).padding(start = 3.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (preferences.showQueueNumbers) {
-                Box(Modifier.sizeIn(minWidth = 27.dp, minHeight = 27.dp).clip(RoundedCornerShape(7.dp))
+                Box(Modifier.sizeIn(minWidth = 27.dp, minHeight = 27.dp).clip(CircleShape)
                     .background(colors.secondaryContainer).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                     Text((index + 1).toString(), color = colors.onSecondaryContainer,
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -382,8 +382,8 @@ private fun QueueSongRow(
             }
             if (group) {
                 if (preferences.showQueueAvatars) QueueSingerAvatars(song, singers, defaultPhoto)
-            } else {
-                KaraokeArtwork(song, Modifier.size(43.dp), 10.dp)
+            } else if (com.luctify.shared.settings.Settings.shared.personalizeArt) {
+                KaraokeArtwork(song, Modifier.size(43.dp).clip(com.luctify.shared.ui.utils.artistArtworkShape(song.id)), 0.dp)
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {

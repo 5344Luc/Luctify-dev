@@ -16,6 +16,7 @@ import android.net.Uri
 import android.util.Base64
 import android.util.Log
 import android.widget.Toast
+import com.luctify.android.BuildConfig
 import com.luctify.shared.db.MusicDatabase
 import com.luctify.shared.db.entities.PlaylistEntity
 import com.luctify.shared.db.entities.PlaylistSongMap
@@ -65,6 +66,8 @@ data class CloudSyncState(
     val isSyncing: Boolean = false,
     val lastSyncedAtMs: Long = 0L,
     val statusMessage: String? = null,
+    val authorizing: CloudSyncProvider? = null,
+    val signInFailed: Boolean = false,
 )
 
 @Serializable
@@ -85,8 +88,8 @@ private data class SyncedPlaylistPayload(
 
 object LuctifyCloudSyncManager {
     private const val TAG = "LuctifyCloudSync"
-    private const val SUPABASE_URL = "https://iaybkijmndqacploumnh.supabase.co"
-    private const val SUPABASE_KEY = "sb_publishable_lO7p9lHrD5XBL7ZwM8hCDQ_YmDpwnDJ"
+    private val SUPABASE_URL = BuildConfig.SUPABASE_URL
+    private val SUPABASE_KEY = BuildConfig.SUPABASE_KEY
     private const val REDIRECT_URI = "luctify-auth://supabase/callback"
     private const val PREFS_NAME = "luctify_cloud_sync"
 
@@ -117,6 +120,12 @@ object LuctifyCloudSyncManager {
         context: Context,
         provider: CloudSyncProvider,
     ) {
+        if (SUPABASE_URL.isBlank() || SUPABASE_KEY.isBlank()) {
+            _state.value = _state.value.copy(signInFailed = true)
+            Toast.makeText(context, "Cloud sync is not configured for this build.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        _state.value = _state.value.copy(signInFailed = false)
         val verifier = generatePkceVerifier()
         val challenge = sha256Base64Url(verifier)
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -137,6 +146,7 @@ object LuctifyCloudSyncManager {
                 Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }.onFailure {
+            _state.value = _state.value.copy(signInFailed = true)
             Toast.makeText(context, "Could not open browser for sign-in", Toast.LENGTH_SHORT).show()
         }
     }
@@ -164,6 +174,10 @@ object LuctifyCloudSyncManager {
             try {
                 val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 val pendingProvider = prefs.getString("pending_provider", "").orEmpty()
+                _state.value = _state.value.copy(
+                    authorizing = CloudSyncProvider.entries.find { it.id == pendingProvider },
+                    signInFailed = false,
+                )
                 val tokenResult =
                     when {
                         !code.isNullOrBlank() -> {
@@ -180,6 +194,7 @@ object LuctifyCloudSyncManager {
                     }
 
                 if (tokenResult == null || tokenResult.first.isBlank()) {
+                    _state.value = _state.value.copy(authorizing = null, signInFailed = true)
                     showToast(appCtx, "Cloud sign-in failed. Check provider settings in Supabase.")
                     return@launch
                 }
@@ -188,6 +203,7 @@ object LuctifyCloudSyncManager {
                 val userObj = fetchUser(accessToken)
                 val userId = userObj?.get("id")?.jsonPrimitive?.contentOrNull.orEmpty()
                 if (userId.isBlank()) {
+                    _state.value = _state.value.copy(authorizing = null, signInFailed = true)
                     showToast(appCtx, "Could not load user profile from Supabase.")
                     return@launch
                 }
@@ -242,7 +258,8 @@ object LuctifyCloudSyncManager {
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "Cloud OAuth callback failed", t)
-                showToast(appCtx, "Cloud sign-in error: ${t.message}")
+                _state.value = _state.value.copy(authorizing = null, signInFailed = true)
+                showToast(appCtx, "Cloud sign-in failed")
             }
         }
         return true

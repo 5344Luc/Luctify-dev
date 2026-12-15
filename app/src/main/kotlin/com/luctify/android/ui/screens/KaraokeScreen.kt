@@ -107,6 +107,7 @@ import com.luctify.shared.playback.MusicQueueState
 import com.luctify.shared.settings.Settings
 import com.luctify.shared.state.GlobalYouTubeRepository
 import com.luctify.shared.ui.icons.LuctifyIcons
+import com.luctify.android.ui.menu.KaraokeNowPlayingOptions
 import com.luctify.shared.ui.icons.SongStatusIcons
 import com.luctify.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.luctify.shared.ui.haptics.HapticEvent
@@ -140,6 +141,9 @@ internal fun KaraokeMode(
     onOpenRoom: () -> Unit,
     onOpenPlayer: () -> Unit,
     showDock: Boolean,
+    showPlayerOptions: Boolean,
+    onDismissPlayerOptions: () -> Unit,
+    onViewTabFromPlayer: (KaraokeTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -170,7 +174,7 @@ internal fun KaraokeMode(
     val playbackResource = connection?.currentPlaybackResource?.collectAsStateWithLifecycle()?.value
     val loadingVideo = !guest && (playbackLoading || reconnecting || (playbackRequested && playbackResource == null))
     val connected = connection?.isConnected?.collectAsStateWithLifecycle()?.value == true
-    val currentSong = connection?.currentSong?.collectAsStateWithLifecycle()?.value
+    val currentSong = connection?.currentSong?.collectAsStateWithLifecycle()?.value?.takeIf { it.karaokeTurn != null }
     LaunchedEffect(activeTab, guest, currentSong?.id, connected) {
         if ((activeTab == KaraokeTab.QUEUE || activeTab == KaraokeTab.SONGBOOK) && !guest && currentSong != null && !connected) {
             // The cold-start player preview has a song and position, but only the service publishes queue entry keys.
@@ -1107,6 +1111,88 @@ internal fun KaraokeMode(
                     TextButton(onClick = { bookQueueRequest = null }) { Text("Cancel") }
                     TextButton(onClick = { bookQueueRequest = null; queueBookSongs(songs, true) }) { Text("Skip duplicates") }
                 } })
+        }
+        if (showPlayerOptions && connection != null) {
+            val song = currentSong?.takeIf { it.karaokeTurn != null }
+            if (song == null) {
+                AdaptiveModalBottomSheet(onDismissRequest = onDismissPlayerOptions) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Karaoke options", style = MaterialTheme.typography.titleLarge)
+                        Text("Start a karaoke song to access playback controls.")
+                        TextButton(onClick = {
+                            onDismissPlayerOptions()
+                            onViewTabFromPlayer(KaraokeTab.QUEUE)
+                        }) { Text("View karaoke queue") }
+                    }
+                }
+            } else {
+                val shelf = when {
+                    singer.favorites.any { it.id == song.id } -> SONGBOOK_FAVORITES
+                    song.id in videoIds -> SONGBOOK_DOWNLOADED
+                    else -> singer.collections.firstOrNull { collection -> collection.songs.any { it.id == song.id } }?.id
+                }
+                KaraokeNowPlayingOptions(
+                    song = song,
+                    title = karaokeDisplay(song).title,
+                    connection = connection,
+                    favorite = singer.favorites.any { it.id == song.id },
+                    onFavorite = if (guest) null else {
+                        { updateBooks(books.updateSinger(singer.id) { it.copy(favorites = it.favorites.toggleSong(song)) }) }
+                    },
+                    downloaded = song.id in videoIds,
+                    downloading = song.id in downloading,
+                    downloadProgress = transfers[song.id]?.progress,
+                    onDownload = if (guest || song.isUnavailable || song.isLive) null else {
+                        { downloadSongs(listOf(song)) }
+                    },
+                    onAddToQueue = if (guest) null else {
+                        {
+                            onDismissPlayerOptions()
+                            requestQueueSong(song, singer)
+                        }
+                    },
+                    onCollection = if (guest) null else {
+                        {
+                            onDismissPlayerOptions()
+                            collectionSong = song
+                        }
+                    },
+                    onQueue = {
+                        onDismissPlayerOptions()
+                        onViewTabFromPlayer(KaraokeTab.QUEUE)
+                    },
+                    onPlayNext = if (guest) null else {
+                        {
+                            onDismissPlayerOptions()
+                            requestQueueSong(song, singer, playNext = true)
+                        }
+                    },
+                    onViewInSongbook = shelf?.let {
+                        {
+                            onDismissPlayerOptions()
+                            selectedShelf = it
+                            onViewTabFromPlayer(KaraokeTab.SONGBOOK)
+                        }
+                    },
+                    onRestart = if (guest || song.isLive) null else {
+                        {
+                            if (settings.personalizeRestart) {
+                                onDismissPlayerOptions()
+                                queueConfirmation = KaraokeQueueConfirmation("Restart song?", song.title, "Restart") {
+                                    if (connection.currentSong.value == song) connection.seekTo(0L)
+                                }
+                            } else {
+                                connection.seekTo(0L)
+                            }
+                        }
+                    },
+                    canAdjust = connected && !guest && !song.isLive && playbackResource != null,
+                    onDismiss = onDismissPlayerOptions,
+                )
+            }
         }
         if (bookQuickActions && currentSong != null && !guest) {
             AdaptiveModalBottomSheet(onDismissRequest = { bookQuickActions = false }) {

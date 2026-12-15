@@ -4,6 +4,24 @@ All notable changes to **Luctify** are documented in this file.
 
 ---
 
+## [4.3.4] - 2026-12-15
+
+- **Version Code** `4030004`
+- **Cloud Sync.** The profile drawer shows when you're offline, when Discord or Facebook sign-in is in progress, and when a sign-in attempt fails.
+- **Account controls.** Check your last sync time, sync now, or open your account controls to sign out. Builds without Cloud Sync configured explain why sign-in is unavailable.
+
+---
+
+## [4.3.3] - 2026-12-14
+
+- **Version Code** `4030003`
+- **Karaoke navigation.** Sing, Search, Queue, and Songbook share a consistent header, fixed bottom navigation, and Music Mode typography. Removed redundant page titles.
+- **Karaoke playback.** Now Playing shows when a video is buffering. Karaoke retries interrupted streams automatically and resumes when the video is ready.
+- **Now Playing options.** Music and Karaoke share a compact, expandable options sheet with quick actions and a volume slider with mute and restore. Music keeps Instagram and Facebook Story sharing together and can save a Now Playing card as a JPEG.
+- **Karaoke controls.** Use the options sheet to manage Songbook favorites, collections, downloads, and the Karaoke queue. Adjust key and tempo independently on supported playback routes.
+
+---
+
 ## [4.3.2] - 2026-12-12
 
 - **Version Code** `4030002`

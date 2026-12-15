@@ -186,6 +186,7 @@ internal data class SettingsSearchResult(
     val page: SettingsPageRegistration,
     val item: SettingsItemRegistration?,
     val context: String? = null,
+    val breadcrumb: String? = null,
 )
 
 @Composable
@@ -256,7 +257,7 @@ internal fun SearchResultRow(
     onResultSelected: (SettingsPageId, String?) -> Unit,
 ) {
     val title = result.item?.title ?: result.page.title
-    val supportingText = result.context ?: if (result.item != null) result.page.title else result.page.subtitle
+    val supportingText = result.breadcrumb ?: result.context ?: if (result.item != null) result.page.title else result.page.subtitle
     Surface(
         onClick = { onResultSelected(result.page.id, result.item?.id) },
         modifier = Modifier.fillMaxWidth(),
@@ -288,7 +289,7 @@ internal fun SearchResultRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (result.item != null && supportingText != result.page.title) {
+                if (result.breadcrumb == null && result.item != null && supportingText != result.page.title) {
                     Text(
                         highlightSearchMatches(result.page.title, query),
                         style = MaterialTheme.typography.bodySmall,
@@ -396,11 +397,22 @@ internal fun settingsSearchResults(
                                             groupMatches -> group.title
                                             else -> item.description
                                         }
-                                    add(SettingsSearchResult(page, item, context))
+                                    val destination = item.destination?.let { registry[it] }
+                                    if (destination != null) {
+                                        add(SettingsSearchResult(destination, null, context))
+                                    } else {
+                                        add(SettingsSearchResult(page, item, context))
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }.distinctBy { it.page.id to it.item?.id }
+            .map { result ->
+                val path = registry.settingsPageStack(result.page.id)
+                    .mapNotNull { registry[SettingsPageId.valueOf(it)]?.title }
+                val parents = if (result.item == null) path.dropLast(1) else path
+                result.copy(breadcrumb = parents.joinToString(" › ").ifBlank { null })
+            }
     }

@@ -181,7 +181,7 @@ class PlayHistoryRepository(
         song: SongItem,
         playTimeMs: Long,
     ) = withContext(Dispatchers.IO) {
-        if (song.id.isBlank()) return@withContext
+        if (song.karaokeTurn != null || song.id.isBlank()) return@withContext
         database.withDatabaseTransaction {
             dao.upsertHistorySong(song)
             dao.incrementTotalPlayTime(song.id, playTimeMs)

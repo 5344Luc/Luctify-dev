@@ -63,6 +63,7 @@ data class PlayerMenuAction(
 fun PlayerMenuActionGroup(
     actions: List<PlayerMenuAction>,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     if (actions.isEmpty()) return
 
@@ -99,7 +100,7 @@ fun PlayerMenuActionGroup(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                            .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 12.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PlayerMenuActionIcon(action, Modifier.size(24.dp))

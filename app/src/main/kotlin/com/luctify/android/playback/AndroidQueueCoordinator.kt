@@ -237,7 +237,7 @@ internal class AndroidQueueCoordinator(
 
     fun saveShuffleMode() {
         val queue = player.queueSnapshots.value
-        if (queue.displayedItems.isNotEmpty()) Settings.shared.shuffleEnabled = queue.isShuffled
+        if (queue.displayedItems.isNotEmpty() && queue.displayedItems.none { it.karaokeTurn != null }) Settings.shared.shuffleEnabled = queue.isShuffled
     }
 
     fun restoreShuffleMode() {
@@ -279,6 +279,7 @@ internal class AndroidQueueCoordinator(
                     .firstOrNull { it.isSelected }
                     ?.id,
             radioQueueContinuation = radioQueueContinuation,
+            radioQueueContinuationClassic = radioQueueContinuationClassic,
             radioQueuePlaylistId = radioQueuePlaylistId,
             radioQueueParams = radioQueueParams,
             radioQueueExplicitFeed = radioQueueExplicitFeed,
@@ -318,9 +319,9 @@ internal class AndroidQueueCoordinator(
             ) {
                 pendingRadioBootstrapSeedId = recommendationSeedSongId
             }
-            radioQueueContinuation = null
-            // A persisted continuation's recommendations mode is not stored, so after a
-            // restart its mode is unknown: discard it and let autoplay fetch a fresh page.
+            // Legacy checkpoints have no feed mode. Only resume a cursor with known provenance.
+            radioQueueContinuationClassic = state.radioQueueContinuationClassic ?: Settings.shared.classicRecommendations
+            radioQueueContinuation = state.radioQueueContinuation.takeIf { state.radioQueueContinuationClassic != null }
             radioQueuePlaylistId = state.radioQueuePlaylistId
             radioQueueParams = state.radioQueueParams
             radioQueueExplicitFeed = state.radioQueueExplicitFeed ?: (
@@ -539,7 +540,7 @@ internal class AndroidQueueCoordinator(
     }
 
     fun extendPlaylistBeforeSkip(resumePlayback: Boolean? = null): Boolean {
-        if (!PlaybackNetworkStateStore.current.connected) return false
+        if (player.currentSong.value?.karaokeTurn != null || !PlaybackNetworkStateStore.current.connected) return false
         if (playlistPage?.hasMore != true || player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) return false
         val sessionId = queueSessionId
         schedulePlaylistPage()
@@ -816,6 +817,7 @@ internal class AndroidQueueCoordinator(
         )
 
     private fun canBootstrapRecommendations(): Boolean =
+        player.currentSong.value?.karaokeTurn == null &&
         recommendationLockedSessionId != queueSessionId &&
             radioSeedLockedSessionId != queueSessionId &&
             shouldBootstrapQueueRecommendations(isFiniteQueue, Settings.shared.autoLoadMore, playlistPage?.hasMore == true)
@@ -1034,7 +1036,7 @@ internal class AndroidQueueCoordinator(
         sessionId: Long,
         seedSongId: String?,
     ): Boolean {
-        if (!PlaybackNetworkStateStore.current.connected) return false
+        if (player.currentSong.value?.karaokeTurn != null || !PlaybackNetworkStateStore.current.connected) return false
         recommendationBootstrapJob?.join()
         if (!PlaybackNetworkStateStore.current.connected || sessionId != queueSessionId) return false
         if (!Settings.shared.autoLoadMore || repeatMode.value != Player.REPEAT_MODE_OFF) return false
@@ -1306,7 +1308,7 @@ internal class AndroidQueueCoordinator(
     }
 
     suspend fun extendRadioQueue(shouldCommit: () -> Boolean): Boolean {
-        if (!PlaybackNetworkStateStore.current.connected) return false
+        if (player.currentSong.value?.karaokeTurn != null || !PlaybackNetworkStateStore.current.connected) return false
         val sessionId = queueSessionId
         if (playlistPage?.hasMore == true && shouldCommit()) {
             schedulePlaylistPage()

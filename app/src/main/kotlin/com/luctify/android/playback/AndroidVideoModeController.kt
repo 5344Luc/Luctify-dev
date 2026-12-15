@@ -682,8 +682,12 @@ internal class AndroidVideoModeController(
         }
     }
 
+    fun restoreViewerPreference() {
+        _isVideoViewerVisible.value = !Settings.shared.restoreKaraoke && Settings.shared.videoViewerVisible
+    }
+
     private fun setVideoViewerVisible(visible: Boolean) {
-        Settings.shared.videoViewerVisible = visible
+        if (!Settings.shared.restoreKaraoke) Settings.shared.videoViewerVisible = visible
         _isVideoViewerVisible.value = visible
     }
 

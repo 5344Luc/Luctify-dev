@@ -1108,7 +1108,7 @@ class MediaSessionPlayer(
 
     private fun resolveMediaItems(mediaItems: List<MediaItem>): List<SongItem>? {
         val songs = mediaItems.mapNotNull(::resolveMediaItem)
-        if (songs.size == mediaItems.size) return songs
+        if (songs.size == mediaItems.size && songs.all(PlaybackMode.selected()::accepts)) return songs
         Timber.tag(TAG).w("Ignoring media-item mutation with unresolved items")
         return null
     }

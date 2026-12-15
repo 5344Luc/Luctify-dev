@@ -21,9 +21,15 @@ internal class StartupPresentation(
 ) {
     var contentLaidOut = false
     var homeRequired = false
+        private set
     var homeLaidOut = false
     var homeCacheReady = false
     var avatarReady = true
+
+    fun setDestination(homeRoute: Boolean, showingKaraoke: Boolean) {
+        // Karaoke replaces the navigation host while Home can still be its top route.
+        homeRequired = homeRoute && !showingKaraoke
+    }
 
     fun keepSplash(
         nowMs: Long,
@@ -32,7 +38,8 @@ internal class StartupPresentation(
         restoringBackup: Boolean,
     ): Boolean {
         if (recovering || restoringBackup) return false
-        if (!startupReady || !contentLaidOut || (homeRequired && !homeLaidOut)) return true
-        return nowMs - startedAtMs < 1_200L && (!avatarReady || (homeRequired && !homeCacheReady))
+        if (!startupReady || !contentLaidOut) return true
+        val waitingForHome = homeRequired && (!homeLaidOut || !homeCacheReady)
+        return nowMs - startedAtMs < 1_200L && (!avatarReady || waitingForHome)
     }
 }

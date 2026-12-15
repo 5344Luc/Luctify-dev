@@ -43,6 +43,8 @@ enum class SettingsPlatform {
 enum class SettingsPageId {
     APPEARANCE,
     APPEARANCE_NAVIGATION,
+    THEME_DETAILS, MUSIC_LIBRARY, MUSIC_HISTORY, MUSIC_LOCAL, MUSIC_SEARCH, MUSIC_NOW,
+    KARAOKE_SING, KARAOKE_QUEUE, KARAOKE_BOOK, KARAOKE_SEARCH, KARAOKE_PLAYER, RESET_PERSONALIZATION,
     PLAYER,
     PLAYER_QUEUE,
     CONTENT,
@@ -203,6 +205,7 @@ data class SettingsItemRegistration(
     val onChoiceSelected: ((String) -> Unit)? = null,
     val onSliderChanged: ((Float) -> Unit)? = null,
     val onTextChanged: ((String) -> Unit)? = null,
+    val badge: (@Composable (Color) -> Unit)? = null,
     val customContent: (@Composable (onSettingValueChanged: () -> Unit) -> Unit)? = null,
 )
 

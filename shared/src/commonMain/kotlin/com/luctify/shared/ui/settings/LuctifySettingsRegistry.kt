@@ -282,5 +282,6 @@ fun rememberLuctifySettingsRegistry(
         ).filter { it in host.availablePages }
             .toTypedArray(),
     )
-    return organizeSettingsRegistry(builder.build())
+    val registry = organizeSettingsRegistry(builder.build())
+    return if (host.platform == SettingsPlatform.ANDROID) registry.personalized(host) else registry
 }

@@ -30,6 +30,8 @@ internal val largeSettingKeys =
     setOf(
         "aiSlopBlocklistCache",
         "lastHomePageJson",
+        "karaokePlaybackState",
+        "karaokePlaybackPosition",
         "persistentPlaybackState",
         "persistentPlaybackPosition",
         "playbackClientHealthJson",

@@ -240,7 +240,7 @@ internal fun KaraokeSing(
                     if (!columns) {
                         item("categories") { KaraokeGenreChips(selected, selectGenre) }
                     }
-                    item("sing-again") {
+                    if (com.luctify.shared.settings.Settings.shared.personalizeSing) item("sing-again") {
                         KaraokeSectionHeading("Sing again") {
                             if (singer.history.isNotEmpty()) {
                                 TextButton(onClick = { sheet = "history" }, modifier = Modifier.heightIn(min = 48.dp),
@@ -252,7 +252,7 @@ internal fun KaraokeSing(
                         }
                         SingAgainCarousel(featured, downloadedIds, queuedIds, guest, onFind, onSing, onQueue)
                     }
-                    item("mixes") {
+                    if (com.luctify.shared.settings.Settings.shared.personalizeMixes) item("mixes") {
                         KaraokeSectionHeading("Your mixes", Modifier.padding(top = 10.dp)) {
                             IconButton(onClick = { sheet = "customize" }) {
                                 Icon(painterResource(R.drawable.karaoke_symbol_tune), "Customize your mixes", tint = MaterialTheme.colorScheme.primary)

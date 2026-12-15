@@ -443,6 +443,12 @@ fun SettingsScreen(
                     },
                     customPageIcons =
                         mapOf(
+                            SettingsPageId.KARAOKE_SING to { tint ->
+                                Icon(painterResource(R.drawable.karaoke_symbol_mic_external_on_filled), null, Modifier.size(22.dp), tint)
+                            },
+                            SettingsPageId.KARAOKE_QUEUE to { tint ->
+                                Icon(painterResource(R.drawable.karaoke_symbol_queue_music), null, Modifier.size(22.dp), tint)
+                            },
                             SettingsPageId.ANDROID_AUTO to { tint ->
                                 Icon(
                                     painter = painterResource(R.drawable.ic_android_auto),

@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -80,16 +81,12 @@ object LuctifyStorySharer {
         val uri =
             withContext(Dispatchers.IO) {
                 runCatching {
-                    val artwork = loadArtworkBitmap(context, thumbnailUrl)
-                    val storyBitmap = renderStoryCardBitmap(title = title, artist = artist, artwork = artwork)
                     val outDir = File(context.cacheDir, "images").apply { mkdirs() }
                     outDir.listFiles()?.filter { it.name.startsWith("luctify_story_") }?.forEach { it.delete() }
                     val outFile = File(outDir, "luctify_story_${System.currentTimeMillis()}.jpg")
                     FileOutputStream(outFile).use { stream ->
-                        storyBitmap.compress(Bitmap.CompressFormat.JPEG, 92, stream)
+                        writeStoryCard(context, title, artist, thumbnailUrl, stream)
                     }
-                    storyBitmap.recycle()
-                    artwork?.recycle()
                     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
                 }.getOrNull()
             }
@@ -100,6 +97,39 @@ object LuctifyStorySharer {
                 return@withContext
             }
             launchStoryIntent(context, uri, title, artist, target)
+        }
+    }
+
+    suspend fun saveTrackCard(
+        context: Context,
+        destination: Uri,
+        title: String,
+        artist: String,
+        thumbnailUrl: String?,
+    ) = withContext(Dispatchers.IO) {
+        val stream = checkNotNull(context.contentResolver.openOutputStream(destination)) {
+            "Could not open the selected destination"
+        }
+        stream.use { writeStoryCard(context, title, artist, thumbnailUrl, it) }
+    }
+
+    private fun writeStoryCard(
+        context: Context,
+        title: String,
+        artist: String,
+        thumbnailUrl: String?,
+        stream: OutputStream,
+    ) {
+        val artwork = loadArtworkBitmap(context, thumbnailUrl)
+        try {
+            val bitmap = renderStoryCardBitmap(title, artist, artwork)
+            try {
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, stream))
+            } finally {
+                bitmap.recycle()
+            }
+        } finally {
+            artwork?.recycle()
         }
     }
 

@@ -121,6 +121,7 @@ import com.luctify.shared.generated.resources.playback_error_network
 import com.luctify.shared.generated.resources.search_no_results
 import com.luctify.shared.model.RadioQueueChip
 import com.luctify.shared.model.SongItem
+import com.luctify.shared.model.isMusicRecommendation
 import com.luctify.shared.model.canSwitchToAudioTrack
 import com.luctify.shared.model.isLive
 import com.luctify.shared.model.isPodcast
@@ -274,11 +275,6 @@ class MusicService :
     MediaLibraryService(),
     KoinComponent {
     companion object {
-        private val playbackPersistenceWriter =
-            PlaybackPersistenceWriter(
-                writePosition = { Settings.shared.persistentPlaybackPosition = it },
-                writeStoredValue = { Settings.shared.persistentPlaybackState = it },
-            )
         private var finalPlaybackPersistence: Job? = null
         private const val TAG = "MusicService"
         private const val MUSIC_VIDEO_TAG = "MusicVideo"
@@ -464,7 +460,13 @@ class MusicService :
 
     // The service-owned channel can be cancelled before its clear write runs; keep the request for the final checkpoint.
     @Volatile private var pendingPlaybackClear: PlaybackPersistenceWriter.Request? = null
-    private val playbackPersistenceRequests = Channel<PlaybackPersistenceWriter.Request>(Channel.CONFLATED)
+    private var activeMode = PlaybackMode.MUSIC
+    private var inactivePlayback: PersistPlayerState? = null
+    private val playbackPersistenceWriter get() = activeMode.writer
+    private val checkpoints = PlaybackMode.entries.associateWith {
+        Channel<PlaybackPersistenceWriter.Request>(Channel.CONFLATED)
+    }
+    private val playbackPersistenceRequests get() = checkpoints.getValue(activeMode)
 
     private val playbackPersistenceLifecycle = PlaybackPersistenceLifecycle()
 
@@ -949,6 +951,13 @@ class MusicService :
     }
 
     internal fun restorePlaybackParameters() {
+        if (activeMode.karaoke) {
+            player.setTempoPitch(
+                normalizePlaybackTempo(Settings.shared.karaokeSpeed) ?: 1f,
+                normalizePlaybackTempo(Settings.shared.karaokePitch) ?: 1f,
+            )
+            return
+        }
         val speed = normalizePlaybackTempo(Settings.shared.playbackSpeed) ?: 1f
         val pitch = normalizePlaybackTempo(Settings.shared.playbackPitch) ?: 1f
         Settings.shared.playbackSpeed = speed
@@ -1394,7 +1403,8 @@ class MusicService :
         }
         serviceScope.launch {
             observeAndroidScrobbles(player) { song, playing, newPlayback ->
-                scrobbleManager.onPlayerStateChanged(playing, song, newPlayback)
+                val music = song?.takeIf { it.karaokeTurn == null }
+                scrobbleManager.onPlayerStateChanged(playing && music != null, music, newPlayback)
             }
         }
         serviceScope.launch {
@@ -3015,9 +3025,11 @@ class MusicService :
                     }
                 }
         }
-        serviceScope.launch(Dispatchers.IO) {
-            writePendingPlaybackCheckpoints(playbackPersistenceRequests, playbackPersistenceWriter::write) { error ->
-                Timber.e(error, "Failed to persist playback")
+        checkpoints.forEach { (mode, requests) ->
+            serviceScope.launch(Dispatchers.IO) {
+                writePendingPlaybackCheckpoints(requests, mode.writer::write) { error ->
+                    Timber.e(error, "Failed to persist %s playback", mode)
+                }
             }
         }
         serviceScope.launch {
@@ -3055,7 +3067,7 @@ class MusicService :
         if (playbackPersistenceLifecycle.restoring || !Settings.shared.persistentQueue) null else queueCoordinator.captureQueueState()
 
     private fun savePlaybackState() {
-        if (!playbackPersistenceLifecycle.restoring) queueCoordinator.saveShuffleMode()
+        if (!activeMode.karaoke && !playbackPersistenceLifecycle.restoring) queueCoordinator.saveShuffleMode()
         val decision =
             decidePlaybackCheckpoint(
                 writer = playbackPersistenceWriter,
@@ -3071,7 +3083,7 @@ class MusicService :
     }
 
     private fun saveFinalPlaybackState(): Job? {
-        if (!playbackPersistenceLifecycle.restoring) queueCoordinator.saveShuffleMode()
+        if (!activeMode.karaoke && !playbackPersistenceLifecycle.restoring) queueCoordinator.saveShuffleMode()
         if (!playbackPersistenceLifecycle.canSave(Settings.shared.persistentQueue)) return finalPlaybackPersistence
         if (!Settings.shared.persistentQueue) return clearFinalPersistedPlaybackState()
         val state = buildPersistPlayerState()
@@ -3104,9 +3116,12 @@ class MusicService :
     }
 
     private fun launchFinalPersistence(request: PlaybackPersistenceWriter.Request): Job? {
+        val writer = playbackPersistenceWriter
+        val previous = finalPlaybackPersistence
         finalPlaybackPersistence =
             CoroutineScope(Dispatchers.IO).launch {
-                runCatching { playbackPersistenceWriter.write(request) }
+                previous?.join()
+                runCatching { writer.write(request) }
                     .onFailure { Timber.e(it, "Failed to persist playback") }
             }
         return finalPlaybackPersistence
@@ -3115,44 +3130,30 @@ class MusicService :
     internal suspend fun awaitPlaybackRestore() = playbackRestoreJob.join()
 
     private suspend fun restorePersistedPlayback() {
-        queueCoordinator.restoreShuffleMode()
-        if (!Settings.shared.persistentQueue) {
-            Settings.shared.pendingContinuePlayback = false
-            return
-        }
+        activeMode = PlaybackMode.selected()
+        videoMode.restoreViewerPreference()
+        restorePlaybackParameters()
+        if (!activeMode.karaoke) queueCoordinator.restoreShuffleMode()
+        Settings.shared.pendingContinuePlayback = false
+        if (!Settings.shared.persistentQueue) return
         val expectedQueueSessionId = queueCoordinator.queueSessionId
-        try {
-            finalPlaybackPersistence?.join()
-            val raw = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackState }
-            if (raw.isBlank()) {
-                Settings.shared.pendingContinuePlayback = false
-                return
-            }
-            val restoreModes = Settings.shared.rememberShuffleAndRepeat
-            val blocked = BlockedContent.snapshot()
-            val position = withContext(Dispatchers.IO) { Settings.shared.persistentPlaybackPosition }
-            val (state, restoredQueue) =
-                withContext(Dispatchers.Default) {
-                    decodePersistPlayerState(raw, position).restoredPlaybackState(restoreModes, blocked::isBlocked)
-                }
-            val restoredSongs = restoredQueue.displayedItems
-            if (restoredSongs.isEmpty()) {
-                Settings.shared.pendingContinuePlayback = false
-                clearPersistedPlaybackState()
-                return
-            }
-            val restored = queueCoordinator.restorePersistedQueue(state, restoredQueue, expectedQueueSessionId, restoreModes)
-            if (restored) {
-                Settings.shared.pendingContinuePlayback = Settings.shared.promptContinuePlayback
-                updateWidgetsSnapshot()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to restore playback")
-            Settings.shared.pendingContinuePlayback = false
-            clearPersistedPlaybackState()
+        finalPlaybackPersistence?.join()
+        val sessions = withContext(Dispatchers.IO) { readPlaybackSessions() }
+        inactivePlayback = sessions[if (activeMode.karaoke) PlaybackMode.MUSIC else PlaybackMode.KARAOKE]
+        if (restoreSession(sessions[activeMode], expectedQueueSessionId, Settings.shared.rememberShuffleAndRepeat)) {
+            Settings.shared.pendingContinuePlayback = Settings.shared.promptContinuePlayback
+            updateWidgetsSnapshot()
         }
+    }
+
+    private fun restoreSession(saved: PersistPlayerState?, expectedId: Long, restoreModes: Boolean): Boolean {
+        if (saved == null) return false
+        val blocked = BlockedContent.snapshot()
+        val (state, queue) = saved.restoredPlaybackState(restoreModes) {
+            !activeMode.accepts(it) || blocked.isBlocked(it)
+        }
+        return queue.displayedItems.isNotEmpty() &&
+            queueCoordinator.restorePersistedQueue(state.copy(queueSessionId = null), queue, expectedId, restoreModes)
     }
 
     private suspend fun handlePlaybackCompletion(completedPlaybackInstanceId: Long? = null) {
@@ -3192,6 +3193,7 @@ class MusicService :
         songs: List<SongItem>,
         playNext: Boolean,
     ) {
+        if (songs.any { !activeMode.accepts(it) }) return
         enqueueOrStartQueue(
             songs = songs,
             currentSong = player.currentSong.value,
@@ -3222,6 +3224,7 @@ class MusicService :
         startPlaying: Boolean = true,
         startVideo: Boolean = false,
     ) {
+        if (songs.any { !activeMode.accepts(it) }) return
         playbackBenchmark.cancel()
         queueCoordinator.playQueue(
             songs,
@@ -3244,6 +3247,7 @@ class MusicService :
         startPlaying: Boolean,
         startVideo: Boolean,
     ) {
+        if (!activeMode.accepts(song)) return
         playbackBenchmark.cancel()
         queueCoordinator.playSongRadio(song, startPositionMs, startPlaying, startVideo)
     }
@@ -3253,6 +3257,7 @@ class MusicService :
         startIndex: Int,
         title: String?,
     ): Boolean {
+        if (songs.any { !activeMode.accepts(it) }) return false
         if (castManager.state.value.isConnected) {
             playQueue(songs, startIndex, queueTitle = title, fromRemote = true, startPlaying = false)
             return true
@@ -3282,6 +3287,7 @@ class MusicService :
         startPlaying: Boolean,
         remoteRepeatMode: DcRepeatMode? = null,
     ) {
+        if (activeMode.karaoke || !seed.isMusicRecommendation()) return
         playbackBenchmark.cancel()
         queueCoordinator.playMix(seed, startPlaying, remoteRepeatMode)
     }
@@ -3301,30 +3307,35 @@ class MusicService :
 
     fun setVideoMode(wantVideo: Boolean) = videoMode.setVideoMode(wantVideo)
 
-    internal fun captureMusicModePlayback(): PersistPlayerState? = queueCoordinator.captureQueueState()
-
-    internal fun restoreMusicModePlayback(savedMusic: PersistPlayerState?) {
-        videoMode.clearVideoMode(resetViewerPreference = true)
-        if (castManager.state.value.isConnected) stopCastPlayback()
-        player.stop()
-        resetQueueSession()
-        player.setQueue(emptyList())
-
-        // Drop the karaoke checkpoint even if the music queue is empty or can no longer be restored.
-        clearPersistedPlaybackState()
-        if (savedMusic == null) return
-        val blocked = BlockedContent.snapshot()
-        val (state, queue) = savedMusic.restoredPlaybackState(rememberShuffleAndRepeat = true) {
-            it.karaokeTurn != null || blocked.isBlocked(it)
+    // All player and queue mutations run together on the service's main thread.
+    internal fun switchPlaybackMode(target: PlaybackMode) {
+        if (activeMode == target) return
+        val incoming = inactivePlayback
+        val outgoing = queueCoordinator.captureQueueState()?.forMode(activeMode)
+        inactivePlayback = outgoing
+        if (Settings.shared.persistentQueue && outgoing != null) {
+            launchFinalPersistence(playbackPersistenceWriter.request(outgoing))
         }
-        if (queue.displayedItems.isEmpty()) return
-        queueCoordinator.restorePersistedQueue(
-            state.copy(queueSessionId = null),
-            queue,
-            queueCoordinator.queueSessionId,
-            restoreModes = true,
-        )
+        onPlaybackCommand()
+        automotivePlaybackRequestGate.cancelPendingRequests()
+        listeningHistory.onPlaybackState(null, playing = false, newPlayback = true)
+        player.pause()
+        player.cancelPendingQueuePlayback()
+        videoMode.clearVideoMode(resetViewerPreference = false)
+        if (castManager.state.value.isConnected) stopCastPlayback()
+        resetQueueSession()
+        player.stop()
+        player.setQueue(emptyList())
+        lastPersistenceState = null
+        pendingPlaybackClear = null
+        activeMode = target
+        videoMode.restoreViewerPreference()
+        _repeatMode.value = Player.REPEAT_MODE_OFF
+        _shuffleModeEnabled.value = false
+        restorePlaybackParameters()
+        restoreSession(incoming, queueCoordinator.queueSessionId, restoreModes = true)
         savePlaybackState()
+        serviceScope.launch { updateWidgetsSnapshot() }
     }
 
     fun changeMusicVideoResolution(quality: MusicVideoQuality) = videoMode.changeMusicVideoResolution(quality)
@@ -3497,6 +3508,7 @@ class MusicService :
                 )
             }
         }
+        if (activeMode.karaoke) throw CancellationException()
         val voiceQueue = resolveVoiceSongs(request)
         val songs =
             offlineAutomotiveQueue(
@@ -3977,7 +3989,10 @@ class MusicService :
             serviceScope.future {
                 (application as App).startup.await()
                 if (AndroidListenTogetherManager.isGuestPlaybackLocked) throw CancellationException()
+                val session = queueCoordinator.queueSessionId
+                if (activeMode.karaoke) throw CancellationException()
                 val playable = resolveMediaAdditions(mediaItems)
+                if (session != queueCoordinator.queueSessionId) throw CancellationException()
                 if (playable.isEmpty() || AndroidListenTogetherManager.isGuestPlaybackLocked) throw CancellationException()
                 playable
             }

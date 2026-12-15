@@ -49,6 +49,7 @@ class ModalSheetState internal constructor(
     private val enabledValues: Set<SheetValue>,
     density: Float,
     private val spatialSpec: AnimationSpec<Float>,
+    private val partialHeightFraction: Float,
     private val confirmValueChange: (SheetValue) -> Boolean = { true },
 ) : DraggableState {
     internal val anchorsState =
@@ -76,6 +77,14 @@ class ModalSheetState internal constructor(
         }
     }
 
+    val isExpanded: Boolean
+        get() = anchorsState.settledValue == SheetValue.Expanded
+
+    internal val canCollapse: Boolean
+        get() = isExpanded && anchorsState.anchors.hasPositionFor(SheetValue.PartiallyExpanded)
+
+    internal suspend fun collapse() = animateTo(SheetValue.PartiallyExpanded)
+
     val isVisible: Boolean
         get() {
             if (isDragging) return true
@@ -101,12 +110,13 @@ class ModalSheetState internal constructor(
         sheetHeight: Float,
     ) {
         if (fullHeight <= 0f || sheetHeight <= 0f) return
+        val partialHeight = fullHeight * partialHeightFraction
         val anchors =
             DraggableAnchors {
                 SheetValue.Hidden at fullHeight
                 SheetValue.Expanded at (fullHeight - sheetHeight).coerceAtLeast(0f)
-                if (SheetValue.PartiallyExpanded in enabledValues && sheetHeight > fullHeight / 2f) {
-                    SheetValue.PartiallyExpanded at fullHeight / 2f
+                if (SheetValue.PartiallyExpanded in enabledValues && sheetHeight > partialHeight) {
+                    SheetValue.PartiallyExpanded at fullHeight - partialHeight
                 }
             }
         // Keep anchors stable under Foundation's drag lock, including animations that target a removed anchor.
@@ -250,6 +260,7 @@ class ModalSheetState internal constructor(
 fun rememberModalSheetState(
     initialValue: SheetValue = SheetValue.Hidden,
     enabledValues: Set<SheetValue> = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
+    partialHeightFraction: Float = 0.5f,
     confirmValueChange: (SheetValue) -> Boolean = { true },
 ): ModalSheetState {
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -259,10 +270,11 @@ fun rememberModalSheetState(
         density,
         enabledValues,
         spatialSpec,
+        partialHeightFraction,
         saver =
             Saver(
                 save = { it.anchorsState.settledValue },
-                restore = { ModalSheetState(it, enabledValues, density, spatialSpec) { value -> confirm.value(value) } },
+                restore = { ModalSheetState(it, enabledValues, density, spatialSpec, partialHeightFraction) { value -> confirm.value(value) } },
             ),
-    ) { ModalSheetState(initialValue, enabledValues, density, spatialSpec) { confirm.value(it) } }
+    ) { ModalSheetState(initialValue, enabledValues, density, spatialSpec, partialHeightFraction) { confirm.value(it) } }
 }

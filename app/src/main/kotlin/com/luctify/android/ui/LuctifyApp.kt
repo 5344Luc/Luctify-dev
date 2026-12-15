@@ -547,7 +547,6 @@ fun LuctifyApp(
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val startupPresentation = LocalStartupPresentation.current
-        SideEffect { startupPresentation?.homeRequired = currentRoute == Screen.Home }
         val navigator = remember(navigationState) { Navigator(navigationState) }
         val homeScrollToTopEvents =
             remember {
@@ -817,7 +816,7 @@ fun LuctifyApp(
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val isPlaying by playerConnection.isPlaying.collectAsState()
-        val hasMedia = currentSong != null
+        val hasMedia = currentSong != null && (currentSong?.karaokeTurn != null) == Settings.shared.restoreKaraoke
         LaunchedEffect(Unit) {
             PlaybackSnackbarEvents.messages.collect { message ->
                 snackbarHostState.showSnackbar(message)
@@ -869,7 +868,14 @@ fun LuctifyApp(
             (useDesktopUi || currentRoute in topLevelRoutes || (currentRoute == Screen.Wrapped && !immersiveContent.value)) &&
                 !(currentRoute == Screen.Search && searchResultsVisible)
         val usesDirectionalNavigation = isAndroidTv || isAutomotive
-        var isKaraokeMode by rememberSaveable { mutableStateOf(false) }
+        val isKaraokeMode = Settings.shared.restoreKaraoke
+        var karaokeBaseDepth by rememberSaveable { mutableStateOf(1) }
+        val routeDepth = navigationState.backStacks[navigationState.topLevelRoute]?.size ?: 1
+        val showKaraoke = isKaraokeMode && routeDepth <= karaokeBaseDepth
+        SideEffect {
+            startupPresentation?.setDestination(homeRoute = currentRoute == Screen.Home, showingKaraoke = showKaraoke)
+        }
+        var showKaraokePlayerOptions by remember(isKaraokeMode) { mutableStateOf(false) }
         val navigationSuiteType = adaptiveLayout.navigationSuiteType
         val useNavigationRail = !navigationSuiteType.isNavigationBar
         // Hiding navigation must not move the retained lookahead tree between scaffolds.
@@ -1175,8 +1181,7 @@ fun LuctifyApp(
                         pendingOpenPlayer = false
                         focusPlayPauseOnPlayerExpand = false
                         playerBottomSheetState.collapseSoft()
-                        playerConnection.exitKaraokePlayback()
-                        isKaraokeMode = false
+                        playerConnection.switchPlaybackMode(karaoke = false)
                     }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
                     val youtubeMusicLabel = stringResource(Res.string.youtube_music)
@@ -1451,10 +1456,16 @@ fun LuctifyApp(
 
                     ModalNavigationDrawer(
                         drawerState = profileDrawerState,
-                        gesturesEnabled = profileDrawerState.isOpen || (!isPlayerExpandedOrExpanding && (showFixedHeader || isKaraokeMode)),
+                        gesturesEnabled = profileDrawerState.isOpen || (!isPlayerExpandedOrExpanding && (showFixedHeader || showKaraoke)),
                         drawerContent = {
                             ProfileDrawerSheet(
+                                drawerOpen = profileDrawerState.isOpen,
                                 onClose = { coroutineScope.launch { profileDrawerState.close() } },
+                                onSettings = { navigator.navigate(Screen.Settings) },
+                                onPersonalize = { navigator.navigate(Screen.SettingsPage(SettingsPageId.APPEARANCE)) },
+                                onAbout = { navigator.navigate(Screen.About) },
+                                onQueue = { karaokeTab = KaraokeTab.QUEUE },
+                                onBook = { karaokeTab = KaraokeTab.SONGBOOK },
                                 onNavigateToLogin = { navigator.navigate(Screen.Login) },
                                 onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
                                 onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
@@ -1465,9 +1476,10 @@ fun LuctifyApp(
                                 isKaraokeMode = isKaraokeMode,
                                 onToggleKaraokeMode = {
                                     if (!isKaraokeMode) {
-                                        playerConnection.captureMusicModePlayback()
+                                        playerBottomSheetState.collapseSoft()
                                         karaokeTab = KaraokeTab.SING
-                                        isKaraokeMode = true
+                                        karaokeBaseDepth = routeDepth
+                                        playerConnection.switchPlaybackMode(karaoke = true)
                                     } else {
                                         exitKaraoke()
                                     }
@@ -1513,7 +1525,7 @@ fun LuctifyApp(
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
                             LocalImmersiveContent provides immersiveContent,
                         ) {
-                            if (isKaraokeMode) {
+                            if (showKaraoke) {
                                 KaraokeMode(
                                     activeTab = karaokeTab,
                                     onSelectTab = { karaokeTab = it },
@@ -1540,6 +1552,12 @@ fun LuctifyApp(
                                         playerBottomSheetState.expandSoft()
                                     },
                                     showDock = !shouldHideMiniPlayerForIme,
+                                    showPlayerOptions = showKaraokePlayerOptions,
+                                    onDismissPlayerOptions = { showKaraokePlayerOptions = false },
+                                    onViewTabFromPlayer = { tab ->
+                                        karaokeTab = tab
+                                        playerBottomSheetState.collapseSoft()
+                                    },
                                     modifier =
                                         Modifier.fillMaxSize()
                                             .then(
@@ -2167,6 +2185,7 @@ fun LuctifyApp(
                                         }
                                     },
                                 isKaraokeMode = isKaraokeMode,
+                                onShowKaraokeOptions = { showKaraokePlayerOptions = true },
                                 onClose = {
                                     playerBottomSheetState.collapseSoft()
                                     if (usesDirectionalNavigation) {
