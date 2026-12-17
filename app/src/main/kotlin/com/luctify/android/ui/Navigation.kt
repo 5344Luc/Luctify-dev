@@ -40,6 +40,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.vectorResource
+import com.luctify.android.R
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -158,13 +160,21 @@ fun MetrolistNavigationScaffold(
             .takeIf { it in screens } ?: screens.first()
     val items =
         screens.mapNotNull { screen ->
-            val label = screen.labelRes?.let { stringResource(it) } ?: return@mapNotNull null
+            val label = if (screen == Screen.Library) "Your Library" else screen.labelRes?.let { stringResource(it) } ?: return@mapNotNull null
             val icon = screen.icon ?: screen.iconFilled ?: return@mapNotNull null
+            val symbols = when (screen) {
+                Screen.Home -> R.drawable.nav_music_home0 to R.drawable.nav_music_home1
+                Screen.History -> R.drawable.nav_music_history0 to R.drawable.nav_music_history1
+                Screen.Library -> R.drawable.nav_music_library0 to R.drawable.nav_music_library1
+                Screen.LocalFiles -> R.drawable.nav_music_local0 to R.drawable.nav_music_local1
+                Screen.Search -> R.drawable.nav_music_search0 to R.drawable.nav_music_search1
+                else -> null
+            }
             AdaptiveNavigationItem(
                 key = screen,
                 label = label,
-                icon = icon,
-                selectedIcon = screen.iconFilled ?: icon,
+                icon = symbols?.let { ImageVector.vectorResource(it.first) } ?: icon,
+                selectedIcon = symbols?.let { ImageVector.vectorResource(it.second) } ?: screen.iconFilled ?: icon,
             )
         }
     val hapticManager = rememberMetrolistHaptics()

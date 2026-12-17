@@ -133,7 +133,8 @@ internal val karaokeTitle = Regex("""\b(karaoke|videoke|minus[ -]+one|sing[ -]+a
 internal fun KaraokeMode(
     activeTab: KaraokeTab,
     onSelectTab: (KaraokeTab) -> Unit,
-    width: AdaptiveWidthBreakpoint,
+    layout: com.luctify.shared.ui.navigation.AdaptiveLayout,
+    floatingNavigation: Boolean,
     profileImageUrl: String?,
     defaultSingerName: String,
     onExitKaraoke: () -> Unit,
@@ -274,8 +275,7 @@ internal fun KaraokeMode(
     LaunchedEffect(activeTab) {
         if (activeTab != KaraokeTab.SEARCH) queueSearchSingerId = null
     }
-    val compact = width == AdaptiveWidthBreakpoint.COMPACT
-    val expanded = width >= AdaptiveWidthBreakpoint.EXPANDED
+    val expanded = layout.widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED
     BackHandler(activeTab == KaraokeTab.SONGBOOK && selectedShelf != null) { selectedShelf = null }
 
     fun turn(song: SongItem, performer: KaraokeSinger = singer) = song.asSongbookVersion().copy(
@@ -698,7 +698,8 @@ internal fun KaraokeMode(
         KaraokeScaffold(
             tab = activeTab,
             onSelectTab = onSelectTab,
-            compact = compact,
+            layout = layout,
+            floatingNavigation = floatingNavigation,
             queueCount = displayedUpcoming.size,
             dock = dock,
             modifier = modifier,

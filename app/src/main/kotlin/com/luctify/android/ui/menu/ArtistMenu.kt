@@ -104,6 +104,6 @@ fun ArtistMenu(
             onHideFromLibrary = onHideFromLibrary,
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss) {
-        MediaMenuSheetContent(model)
+        MediaMenuSheetContent(com.luctify.android.ui.screens.withLibraryPin(model, artist, onDismiss))
     }
 }

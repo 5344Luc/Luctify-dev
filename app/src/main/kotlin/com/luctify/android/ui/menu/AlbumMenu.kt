@@ -109,7 +109,7 @@ fun AlbumMenu(
             onGoToArtist = onGoToArtist,
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs && !download.isConfirming() }) {
-        MediaMenuSheetContent(model)
+        MediaMenuSheetContent(com.luctify.android.ui.screens.withLibraryPin(model, album, onDismiss))
     }
     download.confirmationDialog(onDismiss)
 }

@@ -330,6 +330,11 @@ class LibraryViewModel(
                 }
             }
             launch {
+                database?.dao()?.artistsBookmarkedByCreateDateAsc()?.distinctUntilChanged()?.collect {
+                    localReloads.trySend(Unit)
+                }
+            }
+            launch {
                 database?.dao()?.allPlaylists()?.distinctUntilChanged()?.collect {
                     localReloads.trySend(Unit)
                 }

@@ -489,6 +489,7 @@ fun LuctifyApp(
     val homeViewModel: HomeViewModel = koinViewModel()
     val homeUiState by homeViewModel.shared.uiState.collectAsStateWithLifecycle()
     val libraryViewModel: LibraryViewModel = koinViewModel()
+    val libraryChipScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(Settings.shared.dataSyncId, Settings.shared.accountEmail, Settings.shared.innerTubeAuthUser) {
         libraryViewModel.shared.refresh(force = false)
     }
@@ -879,9 +880,10 @@ fun LuctifyApp(
         val navigationSuiteType = adaptiveLayout.navigationSuiteType
         val useNavigationRail = !navigationSuiteType.isNavigationBar
         // Hiding navigation must not move the retained lookahead tree between scaffolds.
-        val useFloatingNavBar =
-            !isKaraokeMode && Settings.shared.floatingNavBar && !useDesktopUi && !usesDirectionalNavigation &&
+        val floatingBarEnabled =
+            Settings.shared.floatingNavBar && !useDesktopUi && !usesDirectionalNavigation &&
                 navigationSuiteType.isNavigationBar
+        val useFloatingNavBar = floatingBarEnabled && !isKaraokeMode
         val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
         val shouldHideMiniPlayerForIme = adaptiveLayout.heightBreakpoint == AdaptiveHeightBreakpoint.COMPACT && isImeVisible
         val shouldShowMiniPlayer = hasMedia
@@ -1529,7 +1531,8 @@ fun LuctifyApp(
                                 KaraokeMode(
                                     activeTab = karaokeTab,
                                     onSelectTab = { karaokeTab = it },
-                                    width = adaptiveLayout.widthBreakpoint,
+                                    layout = adaptiveLayout,
+                                    floatingNavigation = floatingBarEnabled,
                                     profileImageUrl =
                                         if (authManager.isLoggedIn) {
                                             authManager.accountThumbnail.takeIf { it.isNotBlank() }
@@ -1648,7 +1651,7 @@ fun LuctifyApp(
                                                                 }
 
                                                                 Screen.Library -> {
-                                                                    stringResource(Res.string.filter_library)
+                                                                    "Your Library"
                                                                 }
 
                                                                 Screen.EasterEgg -> {
@@ -1987,6 +1990,9 @@ fun LuctifyApp(
                                                             Settings.shared.localProfileAvatarUri.takeIf { it.isNotBlank() }
                                                         }
                                                     HomeTopBar(
+                                                        libraryFilters = if (currentRoute == Screen.Library) {
+                                                            { com.luctify.android.ui.screens.LibraryChips(libraryViewModel, libraryChipScroll) }
+                                                        } else null,
                                                         chips = homeUiState.chips,
                                                         selectedChip = homeUiState.selectedChip,
                                                         profileImageUrl = headerProfileImageUrl,
@@ -2741,6 +2747,7 @@ fun getEntryProvider(
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
+                pulseName = if (authManager.isLoggedIn) authManager.accountName else Settings.shared.localProfileName,
                 floatingActionsBottomInset = floatingActionsBottomInset,
                 viewModel = homeViewModel,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
@@ -2750,7 +2757,8 @@ fun getEntryProvider(
                 onNavigateToRecognition = { navigator.navigate(Screen.Recognition) },
                 onNavigateToWrapped = { navigator.navigate(Screen.Wrapped) },
                 onNavigateToLibrary = { filter ->
-                    filter?.let { Settings.shared.libraryFilter = it }
+                    libraryViewModel.collection.value = null
+                    libraryViewModel.filter.value = com.luctify.shared.ui.screens.LibraryFilter.entries.firstOrNull { it.name == filter?.name }
                     navigator.navigate(Screen.Library)
                 },
                 onNavigateToBrowse = { browseId, params, title ->

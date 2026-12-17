@@ -17,19 +17,14 @@ package com.luctify.android.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,17 +37,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -66,9 +57,6 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -81,10 +69,6 @@ import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonColors
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -103,7 +87,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -118,12 +101,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -143,16 +122,28 @@ import com.luctify.android.LocalPlaylistAdder
 import com.luctify.android.playback.LocalPlayerConnection
 import com.luctify.android.recognition.MusicRecognitionService
 import com.luctify.android.recognition.RecognitionWidgetService
-import com.luctify.android.ui.screens.settings.SettingsSubScreen
+import com.luctify.android.LocalMiniPlayerBottomInset
+import com.luctify.shared.ui.components.PulseMark
+import com.luctify.shared.generated.resources.back
+import com.luctify.shared.generated.resources.play
+import com.luctify.shared.generated.resources.pulse_identify
+import com.luctify.shared.generated.resources.pulse_favorite
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.sp
 import com.luctify.shared.db.MusicDatabase
 import com.luctify.shared.db.entities.RecognitionHistory
 import com.luctify.shared.db.entities.toSongItem
 import com.luctify.shared.generated.resources.Res
-import com.luctify.shared.generated.resources.action_like
 import com.luctify.shared.generated.resources.add_to_playlist
 import com.luctify.shared.generated.resources.cancel
 import com.luctify.shared.generated.resources.clear_search
-import com.luctify.shared.generated.resources.close
 import com.luctify.shared.generated.resources.delete
 import com.luctify.shared.generated.resources.device_has_no_microphone
 import com.luctify.shared.generated.resources.last_week
@@ -163,10 +154,8 @@ import com.luctify.shared.generated.resources.no_match_found
 import com.luctify.shared.generated.resources.no_matches
 import com.luctify.shared.generated.resources.no_recognized_songs_hint
 import com.luctify.shared.generated.resources.no_recognized_songs_yet
-import com.luctify.shared.generated.resources.play_on_app
 import com.luctify.shared.generated.resources.processing
 import com.luctify.shared.generated.resources.re_listen
-import com.luctify.shared.generated.resources.recognition
 import com.luctify.shared.generated.resources.recognition_error
 import com.luctify.shared.generated.resources.recognition_history
 import com.luctify.shared.generated.resources.recognition_history_earlier
@@ -311,39 +300,44 @@ fun RecognitionScreen(
         }
     }
 
-    val screenHeight =
-        with(LocalDensity.current) {
-            LocalWindowInfo.current.containerSize.height
-                .toDp()
-        }
-    val chromeAboveContent = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp + 16.dp
-    val topEmptySpace = (screenHeight / 2 - chromeAboveContent - HeroBlobCenterOffset).coerceAtLeast(0.dp)
-
-    SettingsSubScreen(
-        title = stringResource(Res.string.recognition),
-        onNavigateBack = onNavigateBack,
-        actions = {
-            IconButton(onClick = onNavigateToHistory, shapes = IconButtonDefaults.shapes()) {
-                Icon(
-                    imageVector = LuctifyIcons.Outlined.History,
-                    contentDescription = stringResource(Res.string.recognition_history),
-                )
-            }
-        },
-        contentScrollable = false,
-        compactTopBar = true,
+    val scheme = MaterialTheme.colorScheme
+    val page = scheme.surface
+    val ink = scheme.onSurface
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val heroLimit = (screenHeight - miniPlayerInset - 372.dp).coerceIn(176.dp, 346.dp)
+    val scroll = rememberScrollState()
+    LaunchedEffect(status is RecognitionStatus.Success) { scroll.scrollTo(0) }
+    Column(
+        Modifier.fillMaxSize().background(page).windowInsetsPadding(WindowInsets.statusBars)
+            .padding(bottom = miniPlayerInset),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp).heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onNavigateBack) {
+                Icon(LuctifyIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = ink)
+            }
+            Text(
+                stringResource(Res.string.pulse_identify), Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                color = ink, textAlign = TextAlign.Center,
+            )
+            IconButton(onClick = onNavigateToHistory) {
+                Icon(LuctifyIcons.Outlined.History, stringResource(Res.string.recognition_history), tint = ink)
+            }
+        }
         Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = topEmptySpace)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(scroll)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             RecognitionHero(
                 kind = status.heroKind(hasMicrophone),
+                maxDiameter = heroLimit,
                 isListening = status is RecognitionStatus.Listening,
                 onCapture = {
                     if (status is RecognitionStatus.Listening) RecognitionWidgetService.stop(context) else startRecognition()
@@ -351,7 +345,7 @@ fun RecognitionScreen(
             )
             AnimatedContent(
                 targetState = status,
-                // Keep one composable across Ready and Listening so the blob animation continues.
+                // Keep capture controls stable when recording starts.
                 contentKey = { target ->
                     when (target) {
                         RecognitionStatus.Ready, RecognitionStatus.Listening -> "capture"
@@ -415,7 +409,6 @@ fun RecognitionScreen(
                             isLiked = isLiked,
                             onPlay = { song?.let { playerConnection?.playSong(it, "") } },
                             onRetry = ::startRecognition,
-                            onClose = { MusicRecognitionService.reset() },
                             onLike = {
                                 song?.let { s ->
                                     val liked = SongLikeState.toggleLike(s)
@@ -693,7 +686,7 @@ private fun RecognitionHistoryEmptyState(isSearching: Boolean) {
     }
 }
 
-private const val WAVEFORM_BAR_COUNT = 21
+private const val WAVEFORM_BAR_COUNT = 25
 
 private enum class HeroKind { Capture, Processing, NoMatch, Error, NoMic, None }
 
@@ -707,188 +700,117 @@ private fun RecognitionStatus.heroKind(hasMicrophone: Boolean): HeroKind =
         is RecognitionStatus.Success -> HeroKind.None
     }
 
-private val HeroTotalHeight = 336.dp
+// Build one scalloped outline and transform it for each concentric band.
+private fun pulseOutline(): Path = Path().apply {
+    for (i in 0..360) {
+        val angle = i * PI / 180.0
+        val radius = 98.0 + 2.0 * cos(12.0 * angle)
+        val x = (radius * cos(angle)).toFloat()
+        val y = (radius * sin(angle)).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
 
-private val HeroBlobCenterOffset = 216.dp
-
-/** Keep the blob outside content transitions so state changes preserve its animation. */
 @Composable
 private fun RecognitionHero(
     kind: HeroKind,
+    maxDiameter: androidx.compose.ui.unit.Dp,
     isListening: Boolean,
     onCapture: () -> Unit,
 ) {
     if (kind == HeroKind.None) return
-    val captureLabel = stringResource(if (isListening) Res.string.cancel else Res.string.recognize)
-    val motionActive = recognitionMotionActive()
-    val audioLevel by MusicRecognitionService.audioLevel.collectAsState()
-    val smoothLevel by animateFloatAsState(
-        targetValue = if (kind == HeroKind.Capture) audioLevel else 0f,
-        animationSpec = tween(durationMillis = 120),
-        label = "audio_level",
+    if (kind != HeroKind.Capture && kind != HeroKind.Processing) {
+        val error = kind == HeroKind.NoMic || kind == HeroKind.Error
+        RecognitionBlobIcon(
+            icon = when (kind) {
+                HeroKind.NoMic -> LuctifyIcons.Rounded.Mic
+                HeroKind.NoMatch -> LuctifyIcons.Filled.SearchOff
+                else -> LuctifyIcons.Filled.Error
+            },
+            containerColor = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+            contentColor = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        return
+    }
+    val label = stringResource(if (isListening) Res.string.cancel else Res.string.recognize)
+    val scheme = MaterialTheme.colorScheme
+    val active = recognitionMotionActive()
+    val phase = rememberWavePhase(active && (isListening || kind == HeroKind.Processing), 4_800L)
+    val level by MusicRecognitionService.audioLevel.collectAsState()
+    val amplitude = animateFloatAsState(
+        targetValue = if (active && isListening) level.coerceIn(0f, 1f) else 0f,
+        animationSpec = tween(115),
+        label = "pulse_input",
     )
-    var elapsedSeconds by remember { mutableIntStateOf(0) }
-    LaunchedEffect(isListening) {
-        if (!isListening) return@LaunchedEffect
-        elapsedSeconds = 0
-        while (true) {
-            delay(1_000)
-            elapsedSeconds++
+    val outline = remember { pulseOutline() }
+    val outer = lerp(scheme.surface, scheme.primaryContainer, .42f)
+    val inner = lerp(scheme.primaryContainer, scheme.primary, .72f)
+    val stars = remember { listOf(.19f to .075f, .155f to .125f, .90f to .18f, .12f to .84f, .87f to .86f, .93f to .81f) }
+    Box(
+        Modifier.widthIn(max = maxDiameter).fillMaxWidth().aspectRatio(1f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val t = phase.value * 2f * PI.toFloat()
+            val energy = amplitude.value
+            val origin = center
+            val radius = size.minDimension * .466f
+            for (i in 0..8) {
+                val fraction = i / 8f
+                val ripple = sin(t * 2f - i * .62f)
+                val scaleFactor = radius * (1f - .071f * i + ripple * .012f + energy * .025f) / 100f
+                withTransform({
+                    translate(origin.x, origin.y)
+                    rotate(phase.value * 30f + i * 1.9f, Offset.Zero)
+                    scale(scaleFactor, scaleFactor, Offset.Zero)
+                }) {
+                    drawPath(outline, if (i == 8) scheme.primary else lerp(outer, inner, fraction * fraction))
+                }
+            }
+            stars.forEachIndexed { index, (x, y) ->
+                val length = size.minDimension * (if (index % 3 == 0) .019f else .012f) *
+                    (1f + .22f * sin(t + index))
+                val px = x * size.width
+                val py = y * size.height
+                val star = Path().apply {
+                    moveTo(px, py - length)
+                    quadraticTo(px, py, px + length, py)
+                    quadraticTo(px, py, px, py + length)
+                    quadraticTo(px, py, px - length, py)
+                    quadraticTo(px, py, px, py - length)
+                    close()
+                }
+                drawPath(star, scheme.tertiary)
+            }
+        }
+        Box(
+            Modifier.fillMaxSize(.40f).clip(CircleShape).then(
+                if (kind == HeroKind.Capture) Modifier.tvFocusHighlight(CircleShape)
+                    .semantics { contentDescription = label }
+                    .clickable(role = Role.Button, onClickLabel = label, onClick = onCapture)
+                else Modifier,
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            PulseMark(scheme.onPrimary, Modifier.fillMaxSize(.53f).graphicsLayer {
+                scaleX = 1f + amplitude.value * .09f
+                scaleY = scaleX
+            })
         }
     }
-
-    val outerPhase by rememberWavePhase(motionActive, 20_000L)
-    val innerPhase by rememberWavePhase(motionActive, 15_000L)
-    val phaseA by rememberWavePhase(motionActive, 8_000L)
-    val phaseB by rememberWavePhase(motionActive, 10_000L)
-    val heroHeight by animateDpAsState(
-        targetValue = if (kind == HeroKind.None) 0.dp else HeroTotalHeight,
-        animationSpec = if (kind == HeroKind.None) snap() else tween(350),
-        label = "hero_height",
-    )
-    val heroAlpha by animateFloatAsState(
-        targetValue = if (kind == HeroKind.None) 0f else 1f,
-        animationSpec = if (kind == HeroKind.None) snap() else tween(250),
-        label = "hero_alpha",
-    )
-    val outerSize by animateDpAsState(
-        targetValue =
-            when (kind) {
-                HeroKind.Capture, HeroKind.Processing -> 200.dp
-                HeroKind.None -> 0.dp
-                else -> 150.dp
-            },
-        animationSpec = if (kind == HeroKind.None) snap() else tween(350),
-        label = "outer_size",
-    )
-    val innerSize by animateDpAsState(
-        targetValue = if (kind == HeroKind.Capture || kind == HeroKind.Processing) 128.dp else 0.dp,
-        animationSpec = if (kind == HeroKind.None) snap() else tween(350),
-        label = "inner_size",
-    )
-    val outerColor by animateColorAsState(
-        targetValue =
-            if (kind == HeroKind.Error || kind == HeroKind.NoMic) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                MaterialTheme.colorScheme.primaryContainer
-            },
-        animationSpec = tween(350),
-        label = "outer_color",
-    )
-
-    Box(
-        modifier = Modifier.fillMaxWidth().height(heroHeight).clipToBounds(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            modifier = Modifier.requiredHeight(HeroTotalHeight).graphicsLayer { alpha = heroAlpha },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isListening,
-                    enter = fadeIn(tween(200)),
-                    exit = fadeOut(tween(100)),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = stringResource(Res.string.listening),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = formatElapsed(elapsedSeconds),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { },
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(32.dp))
-
-            Box(
-                modifier = Modifier.size(240.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(outerSize)
-                            .graphicsLayer {
-                                rotationZ = outerPhase * 360f
-                                scaleX = 1f + smoothLevel * 0.06f
-                                scaleY = 1f + smoothLevel * 0.06f
-                            }.graphicsLayer {
-                                clip = true
-                                shape =
-                                    MorphingBlobShape(
-                                        amplitude2 = 0.035f + 0.02f * smoothLevel,
-                                        amplitude3 = 0.03f + 0.02f * smoothLevel,
-                                        phase2 = phaseA * (2 * PI).toFloat(),
-                                        phase3 = -phaseB * (2 * PI).toFloat(),
-                                    )
-                            }.background(outerColor),
-                )
-                Box(
-                    modifier =
-                        Modifier
-                            .size(innerSize)
-                            .graphicsLayer {
-                                rotationZ = -innerPhase * 360f
-                                clip = true
-                                shape =
-                                    MorphingBlobShape(
-                                        amplitude2 = 0.02f + 0.015f * smoothLevel,
-                                        amplitude3 = 0.025f + 0.015f * smoothLevel,
-                                        phase2 = -phaseB * (2 * PI).toFloat(),
-                                        phase3 = phaseA * (2 * PI).toFloat(),
-                                    )
-                            }.background(MaterialTheme.colorScheme.primary)
-                            .then(
-                                if (kind == HeroKind.Capture) {
-                                    Modifier
-                                        .tvFocusHighlight(CircleShape)
-                                        .semantics { contentDescription = captureLabel }
-                                        .clickable(role = Role.Button, onClickLabel = captureLabel, onClick = onCapture)
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                )
-                Crossfade(targetState = kind, animationSpec = tween(250), label = "hero_icon") { target ->
-                    val icon =
-                        when (target) {
-                            HeroKind.Capture, HeroKind.NoMic -> LuctifyIcons.Rounded.Mic
-                            HeroKind.Processing -> LuctifyIcons.Rounded.MusicNote
-                            HeroKind.NoMatch -> LuctifyIcons.Filled.SearchOff
-                            HeroKind.Error -> LuctifyIcons.Filled.Error
-                            HeroKind.None -> null
-                        }
-                    val tint =
-                        when (target) {
-                            HeroKind.Capture, HeroKind.Processing -> MaterialTheme.colorScheme.onPrimary
-                            HeroKind.Error, HeroKind.NoMic -> MaterialTheme.colorScheme.onErrorContainer
-                            else -> MaterialTheme.colorScheme.onPrimaryContainer
-                        }
-                    Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                        if (icon != null) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(if (target == HeroKind.Capture || target == HeroKind.Processing) 44.dp else 56.dp),
-                                tint = tint,
-                            )
-                        }
-                    }
-                }
+    if (isListening) {
+        var elapsedSeconds by remember { mutableIntStateOf(0) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(1_000)
+                elapsedSeconds++
             }
         }
+        Text(stringResource(Res.string.listening), style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold, color = scheme.onSurface)
+        Text(formatElapsed(elapsedSeconds), style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -913,9 +835,11 @@ private fun RecognitionCaptureFooter(
         }
     }
     val idlePhase = rememberWavePhase(isListening && recognitionMotionActive(), 2_400L)
+    val scheme = MaterialTheme.colorScheme
+    val accent = scheme.primary
 
     Box(
-        modifier = Modifier.fillMaxWidth().height(152.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         AnimatedVisibility(
@@ -939,8 +863,8 @@ private fun RecognitionCaptureFooter(
                 RecognitionWaveform(
                     levels = levels,
                     idlePhase = { idlePhase.value * (2 * PI).toFloat() },
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    color = accent,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -949,11 +873,15 @@ private fun RecognitionCaptureFooter(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(14.dp))
                 FilledTonalButton(
                     onClick = onCancel,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    ),
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                    shapes = ButtonDefaults.shapes(),
+                    shape = CircleShape,
                 ) {
                     Icon(
                         imageVector = LuctifyIcons.Outlined.Close,
@@ -991,19 +919,19 @@ private fun RecognitionWaveform(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
-        val barWidth = 5.dp.toPx()
-        val gap = 4.dp.toPx()
+        val barWidth = minOf(5.dp.toPx(), size.width / (levels.size * 1.8f))
+        val gap = barWidth * .78f
         val count = levels.size
         val totalWidth = count * barWidth + (count - 1) * gap
         val startX = (size.width - totalWidth) / 2f
         val minHeight = 8.dp.toPx()
         levels.forEachIndexed { index, level ->
             val position = index / (count - 1).coerceAtLeast(1).toFloat()
-            val idle =
-                0.18f + 0.22f * (0.5f + 0.5f * sin(position * 2f * PI.toFloat() * 1.5f + idlePhase())) *
-                    (0.6f + 0.4f * sin(position * PI.toFloat()))
+            val envelope = sin(position * PI.toFloat()).coerceAtLeast(0f)
+            val wave = .5f + .5f * sin(position * 13f + idlePhase())
+            val idle = .06f + envelope * (.14f + .45f * wave)
             val amount = maxOf(idle, level.coerceIn(0f, 1f))
-            val barHeight = minHeight + (size.height - minHeight) * amount
+            val barHeight = minHeight + (size.height - barWidth - minHeight) * amount
             val x = startX + index * (barWidth + gap) + barWidth / 2f
             drawLine(
                 color = color,
@@ -1071,302 +999,110 @@ private fun RecognitionSuccessState(
     isLiked: Boolean,
     onRetry: () -> Unit,
     onPlay: () -> Unit,
-    onClose: () -> Unit,
     onLike: () -> Unit,
     onAddToPlaylist: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = scheme.onSurface
+    val accent = scheme.primary
+    val onAccent = scheme.onPrimary
+    val artwork = result.coverArtHqUrl?.takeIf { it.isNotBlank() } ?: result.coverArtUrl
+    val coverShape = RoundedCornerShape(12)
     Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(lerp(scheme.surfaceContainer, scheme.primaryContainer, .42f))
+            .padding(horizontal = 12.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(horizontal = 8.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(LuctifyIcons.Filled.Check, null,
+                Modifier.size(30.dp).background(accent, CircleShape).padding(5.dp), tint = onAccent)
+            Text(stringResource(Res.string.recognition_match_found), style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, color = ink)
+        }
+        Box(
+            Modifier.padding(vertical = 24.dp).widthIn(max = 288.dp).fillMaxWidth(.74f).aspectRatio(1f),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = LuctifyIcons.Filled.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(Res.string.recognition_match_found),
-                    style = MaterialTheme.typography.labelLarge,
+            if (!artwork.isNullOrBlank()) {
+                AsyncImage(
+                    model = artwork, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize().graphicsLayer { scaleX = 1.15f; scaleY = 1.15f }
+                        .alpha(.37f).blur(28.dp, edgeTreatment = androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+                        .clip(coverShape),
                 )
             }
+            Box(Modifier.fillMaxSize().clip(coverShape).background(accent.copy(alpha = .17f)),
+                contentAlignment = Alignment.Center) {
+                Icon(LuctifyIcons.Rounded.MusicNote, null, Modifier.fillMaxSize(.28f), tint = accent)
+                if (!artwork.isNullOrBlank()) {
+                    AsyncImage(model = artwork, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize())
+                }
+            }
         }
-
-        Spacer(Modifier.height(20.dp))
-
-        Card(
-            modifier = Modifier.size(200.dp),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            AsyncImage(
-                model = result.coverArtHqUrl ?: result.coverArtUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
+        Text(result.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(result.artist, style = MaterialTheme.typography.titleMedium, fontSize = 18.sp,
+            textAlign = TextAlign.Center, color = ink.copy(alpha = .78f),
+            modifier = Modifier.padding(top = 4.dp))
+        result.album?.takeIf { it.isNotBlank() }?.let { album ->
+            Text(album, style = MaterialTheme.typography.bodyLarge, color = ink.copy(alpha = .68f),
+                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
         }
-
-        Spacer(Modifier.height(20.dp))
-
-        Text(
-            text = result.title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = result.artist,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        result.album?.let { album ->
-            Text(
-                text = album,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-
         if (!historySaved) {
-            Text(
-                text = stringResource(Res.string.recognition_history_save_failed),
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 12.dp),
-            )
+            Text(stringResource(Res.string.recognition_history_save_failed),
+                color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp))
         }
-
         Spacer(Modifier.height(24.dp))
-
-        RecognitionResultActions(
-            song = song,
-            isLiked = isLiked,
-            onPlay = onPlay,
-            onLike = onLike,
-            onAddToPlaylist = onAddToPlaylist,
-            onRetry = onRetry,
-            onClose = onClose,
-        )
+        Button(
+            onClick = onPlay, enabled = song != null, shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).heightIn(min = 52.dp)
+                .tvFocusHighlight(CircleShape),
+        ) {
+            Icon(LuctifyIcons.Filled.PlayArrow, null, Modifier.size(24.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(Res.string.play), style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            val favorite = stringResource(if (isLiked) Res.string.liked else Res.string.pulse_favorite)
+            MatchAction(Modifier.weight(1f), favorite, song != null, onLike, ink) {
+                Icon(if (isLiked) LuctifyIcons.Filled.Favorite else LuctifyIcons.Outlined.FavoriteBorder,
+                    null, Modifier.size(28.dp), tint = accent)
+            }
+            MatchAction(Modifier.weight(1.25f), stringResource(Res.string.add_to_playlist),
+                song != null, onAddToPlaylist, ink) {
+                Icon(LuctifyIcons.AutoMirrored.Outlined.PlaylistAdd, null, Modifier.size(28.dp), tint = accent)
+            }
+            MatchAction(Modifier.weight(1f), stringResource(Res.string.re_listen), true, onRetry, ink) {
+                PulseMark(accent, Modifier.size(28.dp), framed = false)
+            }
+        }
     }
 }
 
-private val ResultButtonHeight = 56.dp
-private val ResultIconButtonWidth = 64.dp
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun connectedShapes(
-    index: Int,
-    count: Int,
-): ToggleButtonShapes =
-    when {
-        count == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
-        index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-        index == count - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-    }
-
-/** ToggleButton supplies connected shapes; unchecked actions expose Button semantics. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ConnectedResultButton(
-    onAction: () -> Unit,
-    shapes: ToggleButtonShapes,
-    colors: ToggleButtonColors,
-    description: String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    checked: Boolean = false,
-    isToggle: Boolean = false,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
-    content: @Composable RowScope.() -> Unit,
+private fun MatchAction(
+    modifier: Modifier,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    ink: Color,
+    icon: @Composable () -> Unit,
 ) {
-    ToggleButton(
-        checked = checked,
-        onCheckedChange = { onAction() },
-        enabled = enabled,
-        shapes = shapes,
-        colors = colors,
-        contentPadding = contentPadding,
-        modifier =
-            modifier
-                .height(ResultButtonHeight)
-                .then(
-                    if (isToggle) {
-                        Modifier.semantics { this.contentDescription = description }
-                    } else {
-                        Modifier.clearAndSetSemantics {
-                            this.contentDescription = description
-                            role = Role.Button
-                            if (!enabled) disabled()
-                            onClick {
-                                onAction()
-                                true
-                            }
-                        }
-                    },
-                ),
-        content = content,
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun RecognitionResultActions(
-    song: SongItem?,
-    isLiked: Boolean,
-    onPlay: () -> Unit,
-    onLike: () -> Unit,
-    onAddToPlaylist: () -> Unit,
-    onRetry: () -> Unit,
-    onClose: () -> Unit,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val primaryColors =
-        ToggleButtonDefaults.colors(
-            containerColor = colorScheme.primary,
-            contentColor = colorScheme.onPrimary,
-            checkedContainerColor = colorScheme.primary,
-            checkedContentColor = colorScheme.onPrimary,
-        )
-    val tonalColors =
-        ToggleButtonDefaults.colors(
-            containerColor = colorScheme.secondaryContainer,
-            contentColor = colorScheme.onSecondaryContainer,
-            checkedContainerColor = colorScheme.primary,
-            checkedContentColor = colorScheme.onPrimary,
-        )
-    val connectedSpacing = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-    val playLabel = stringResource(Res.string.play_on_app)
-    val relistenLabel = stringResource(Res.string.re_listen)
-    val closeLabel = stringResource(Res.string.close)
-
+    val shape = RoundedCornerShape(16.dp)
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.alpha(if (enabled) 1f else .45f).tvFocusHighlight(shape).clip(shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val firstGroupCount = if (song != null) 3 else 1
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = connectedSpacing,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ConnectedResultButton(
-                onAction = onPlay,
-                enabled = song != null,
-                shapes = connectedShapes(0, firstGroupCount),
-                colors = primaryColors,
-                description = playLabel,
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(
-                    imageVector = LuctifyIcons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = playLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (song != null) {
-                val likeLabel = stringResource(if (isLiked) Res.string.liked else Res.string.action_like)
-                ConnectedResultButton(
-                    onAction = onLike,
-                    checked = isLiked,
-                    isToggle = true,
-                    shapes = connectedShapes(1, firstGroupCount),
-                    colors = tonalColors,
-                    description = likeLabel,
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.width(ResultIconButtonWidth),
-                ) {
-                    Icon(
-                        imageVector = if (isLiked) LuctifyIcons.Filled.Favorite else LuctifyIcons.Outlined.FavoriteBorder,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                val playlistLabel = stringResource(Res.string.add_to_playlist)
-                ConnectedResultButton(
-                    onAction = onAddToPlaylist,
-                    shapes = connectedShapes(2, firstGroupCount),
-                    colors = tonalColors,
-                    description = playlistLabel,
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.width(ResultIconButtonWidth),
-                ) {
-                    Icon(
-                        imageVector = LuctifyIcons.AutoMirrored.Outlined.PlaylistAdd,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = connectedSpacing,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ConnectedResultButton(
-                onAction = onRetry,
-                shapes = connectedShapes(0, 2),
-                colors = tonalColors,
-                description = relistenLabel,
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(
-                    imageVector = LuctifyIcons.Rounded.Mic,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = relistenLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            ConnectedResultButton(
-                onAction = onClose,
-                shapes = connectedShapes(1, 2),
-                colors = tonalColors,
-                description = closeLabel,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.width(ResultIconButtonWidth),
-            ) {
-                Icon(
-                    imageVector = LuctifyIcons.Outlined.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
+        icon()
+        Text(label, style = MaterialTheme.typography.bodySmall, fontSize = 13.sp,
+            color = ink, textAlign = TextAlign.Center)
     }
 }
 

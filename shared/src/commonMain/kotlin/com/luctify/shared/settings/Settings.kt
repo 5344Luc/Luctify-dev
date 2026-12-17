@@ -1041,6 +1041,8 @@ class Settings(
     var blockedSongsUndoHintShown by preference(BlockedSongsUndoHintShownKey, false)
     var blockedUsersUndoHintShown by preference(BlockedUsersUndoHintShownKey, false)
 
+    var musicLibraryPins by preference("")
+    var musicQuickAccess by preference("")
     var hiddenLibraryPlaylistsJson by preference("[]")
     var hiddenHomeItemsJson by preference(HiddenHomeItemsJsonKey, "[]")
 

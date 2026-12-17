@@ -12,6 +12,8 @@
 
 package com.luctify.android.viewmodels
 
+import androidx.compose.runtime.mutableStateOf
+import com.luctify.shared.ui.screens.LibraryFilter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luctify.shared.db.MusicDatabase
@@ -27,6 +29,8 @@ import com.luctify.shared.viewmodels.LibraryViewModel as SharedLibraryViewModel
 class LibraryViewModel(
     private val database: MusicDatabase,
 ) : ViewModel() {
+    val filter = mutableStateOf<LibraryFilter?>(null)
+    val collection = mutableStateOf<String?>(null)
     val shared = SharedLibraryViewModel(viewModelScope, database)
 
     fun createPlaylist(

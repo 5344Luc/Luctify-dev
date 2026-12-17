@@ -50,7 +50,7 @@ fun PodcastMenu(
             onRemoveFromLibrary = onRemoveFromLibrary,
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !download.isConfirming() }) {
-        MediaMenuSheetContent(model)
+        MediaMenuSheetContent(com.luctify.android.ui.screens.withLibraryPin(model, podcast, onDismiss))
     }
     download.confirmationDialog(onDismiss)
 }

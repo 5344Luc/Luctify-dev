@@ -5812,6 +5812,10 @@ interface redesigns, and functionality enhancements.
     <string name="about_credits_metrolist_title">Based on Metrolist</string>
     <string name="about_credits_metrolist_description">Core YouTube Music playback and InnerTubeX engine by MetrolistGroup. Licensed under GPL-3.0.</string>
     <string name="about_credits_metrolist_open">Open Metrolist repository</string>
+    <string name="pulse_made_for">Made for %1$s</string>
+    <string name="pulse_for_you">Made for you</string>
+    <string name="pulse_identify">Identify a song</string>
+    <string name="pulse_favorite">Favorite</string>
     <string name="home_pulse_badge">Luctify Pulse</string>
     <string name="home_pulse_title">Instant Mix</string>
     <string name="home_pulse_mood_title">%1$s Mix</string>
@@ -6095,6 +6099,8 @@ interface redesigns, and functionality enhancements.
     <string name="drawer_book">Songbook</string>
     <string name="drawer_manage">Manage</string>
     <string name="drawer_cloud">Cloud sync</string>
+    <string name="drawer_coming_soon">Coming soon</string>
+    <string name="drawer_cloud_soon">Cloud sync is coming soon.</string>
     <string name="drawer_signin">Sign in to sync across devices</string>
     <string name="drawer_now">Sync now</string>
     <string name="drawer_syncing">Syncing...</string>

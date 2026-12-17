@@ -146,13 +146,11 @@ import com.luctify.shared.settings.HiddenLibraryItem
 import com.luctify.shared.settings.HiddenLibraryItems
 import com.luctify.shared.settings.LibraryFilterType
 import com.luctify.shared.settings.Settings
-import com.luctify.shared.settings.initialLibraryFilter
 import com.luctify.shared.state.GlobalYouTubeRepository
 import com.luctify.shared.state.SongLikeState
 import com.luctify.shared.state.UploadNotificationState
 import com.luctify.shared.ui.LocalIsTv
 import com.luctify.shared.ui.components.AlertDialog
-import com.luctify.shared.ui.components.ChipShelf
 import com.luctify.shared.ui.components.FabMenuPopup
 import com.luctify.shared.ui.components.LibraryItemContainer
 import com.luctify.shared.ui.components.PlaylistDeleteConfirmation
@@ -217,10 +215,20 @@ fun LibraryScreen(
     val context = LocalContext.current
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
+    var selectedFilter by viewModel.filter
+    var collection by viewModel.collection
+    val overviewState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val states = LibraryFilter.entries.map { key(it) { rememberLazyGridState() } }
+    val libraryGridState = states[selectedFilter?.ordinal ?: 0]
+    BackHandler(enabled = rootActive && (selectedFilter != null || collection != null)) {
+        selectedFilter = null
+        collection = null
+    }
     var searchQuery by remember { mutableStateOf("") }
-    val libraryGridState = rememberLazyGridState()
+
     val activeLibraryGridState = rememberLibrarySearchScrollState(searchQuery, libraryGridState)
     val currentLibraryGridState by rememberUpdatedState(activeLibraryGridState)
+    val detailState = androidx.compose.foundation.lazy.rememberLazyListState()
     val uiState by viewModel.shared.uiState.collectAsStateWithLifecycle()
     val contentMatchedSongs by viewModel.shared.contentMatchedSongs.collectAsStateWithLifecycle()
     val contentSearchHasMore by viewModel.shared.contentSearchHasMore.collectAsStateWithLifecycle()
@@ -231,46 +239,15 @@ fun LibraryScreen(
         scrollToTopEvents.collect { event ->
             if (event != lastScrollToTopEvent) {
                 lastScrollToTopEvent = event
-                currentLibraryGridState.scrollToItem(0)
+                when {
+                    selectedFilter != null -> currentLibraryGridState.scrollToItem(0)
+                    collection != null -> detailState.scrollToItem(0)
+                    else -> overviewState.scrollToItem(0)
+                }
             }
         }
     }
     var showNewPlaylistMenu by remember { mutableStateOf(false) }
-    var selectedFilter by
-        remember {
-            mutableStateOf(
-                when (Settings.shared.initialLibraryFilter()) {
-                    LibraryFilterType.DEFAULT, LibraryFilterType.ALL -> {
-                        null
-                    }
-
-                    LibraryFilterType.TRACKS -> {
-                        LibraryFilter.TRACKS
-                    }
-
-                    LibraryFilterType.PLAYLISTS -> {
-                        LibraryFilter.PLAYLISTS
-                    }
-
-                    LibraryFilterType.ARTISTS -> {
-                        LibraryFilter.ARTISTS
-                    }
-
-                    LibraryFilterType.ALBUMS -> {
-                        LibraryFilter.ALBUMS
-                    }
-
-                    LibraryFilterType.PODCASTS -> {
-                        LibraryFilter.PODCASTS
-                    }
-                },
-            )
-        }
-
-    BackHandler(enabled = rootActive && selectedFilter != null) {
-        selectedFilter = null
-        Settings.shared.libraryFilter = LibraryFilterType.ALL
-    }
     val gridFilter = selectedFilter?.let { LibraryFilterType.valueOf(it.name) } ?: LibraryFilterType.ALL
     val isGridView = Settings.shared.libraryGridView(gridFilter)
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
@@ -458,296 +435,313 @@ fun LibraryScreen(
         }
     }
 
-    val onFilterChange: (LibraryFilter?) -> Unit = {
-        selectedFilter = it
-        Settings.shared.libraryFilter =
-            when (it) {
-                null -> LibraryFilterType.ALL
-                LibraryFilter.TRACKS -> LibraryFilterType.TRACKS
-                LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
-                LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
-                LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
-                LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
-            }
+    LaunchedEffect(selectedFilter) {
+        searchQuery = ""
+        isSearchOpen = false
+        viewModel.shared.setSearchQuery("")
     }
-
+    val desktop = com.luctify.shared.ui.navigation.LocalUseDesktopUi.current
+    var podcastExtras by rememberSaveable(selectedFilter) { mutableStateOf(false) }
+    val overviewHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val content: @Composable () -> Unit = {
-        if (selectedFilter == LibraryFilter.PODCASTS && !Settings.shared.hidePodcasts) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = topPadding),
-            ) {
-                val text = libraryContentText()
-                ChipShelf(
-                    options = LibraryFilter.entries,
-                    selectedOption = selectedFilter,
-                    onSelectionChange = onFilterChange,
-                    label = { text.filterLabels.getValue(it) },
-                    modifier = Modifier.padding(top = 1.dp),
-                )
-                PodcastLibraryScreen(
-                    onNavigateToPodcast = onNavigateToPodcast,
-                    onNavigateToArtist = onNavigateToArtist,
-                    onNavigateToAutoPlaylist = onNavigateToAutoPlaylist ?: {},
-                )
-            }
-        } else {
-            LibraryContent(
-                presentation = viewModel.shared.presentation,
-                text = libraryContentText(),
-                items = uiState.items,
-                autoPlaylists = autoPlaylists,
-                hiddenItemKeys = hiddenItemKeys,
-                isLoading = uiState.isLoading,
-                error = uiState.error,
-                onRetry = { viewModel.shared.refresh() },
-                isGridView = isGridView,
-                selectedFilter = selectedFilter,
-                manualOrder = manualOrder,
-                topPadding = topPadding,
-                onFilterChange = onFilterChange,
-                onGridViewChange = {
-                    Settings.shared.setLibraryGridView(gridFilter, it)
+        if (selectedFilter == null) overviewHolder.SaveableStateProvider("overview") {
+            MusicLibraryOverview(
+                items = uiState.items, hidden = hiddenItemKeys, database = database,
+                loading = uiState.isLoading, error = uiState.error,
+                retry = { viewModel.shared.refresh() }, state = overviewState, allState = detailState,
+                top = topPadding, bottom = miniPlayerInset, viewModel = viewModel, desktop = desktop,
+                create = {
+                    remoteCreationAvailable = GlobalYouTubeRepository.instance.canManagePlaylists()
+                    createLocally = !remoteCreationAvailable
+                    showCreateDialog = true
                 },
-                onManualOrderChange = {
-                    manualOrder = it
-                    Settings.shared.libraryManualOrder = it
-                },
-                onItemClick = { item ->
-                    handleItemClick(
-                        item,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                        playerConnection,
-                        scope,
-                    )
-                },
-                onPlaySongs = { songs, index -> playerConnection?.playQueue(songs, index) },
-                currentSongId = currentSong?.id,
-                isPlaying = isPlaying,
-                onAutoPlaylistClick = {
+                openAuto = {
                     if (it == "uploaded") UploadNotificationState.markSeen()
                     onNavigateToAutoPlaylist?.invoke(it)
                 },
-                onPlayAlbum = { album ->
-                    withSongs(album) { songs ->
-                        playerConnection?.playQueue(songs, queueTitle = album.title, finite = true)
+                open = { handleItemClick(it, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist,
+                    onNavigateToPodcast, playerConnection, scope) },
+                menu = { menuItem = HiddenLibraryItem.from(it) to it },
+                autoMenu = { type ->
+                    autoPlaylists.firstOrNull { it.type == type }?.let {
+                        menuItem = HiddenLibraryItem(com.luctify.shared.settings.HiddenLibraryItemType.AUTO,
+                            type, it.title, subtitle = it.subtitle) to null
                     }
                 },
-                searchQuery = searchQuery,
-                isSearchOpen = isSearchOpen,
-                onSearchQueryChange = {
-                    searchQuery = it
-                    viewModel.shared.setSearchQuery(it)
-                },
-                onSearchToggle = { isSearchOpen = !isSearchOpen },
-                contentMatchedSongs = contentMatchedSongs,
-                contentSearchHasMore = contentSearchHasMore,
-                onLoadMoreContentMatches = viewModel.shared::loadMoreContentMatches,
-                onSearchDescendingChange = viewModel.shared::setSearchDescending,
-                itemContainer = { hiddenItem, item, isGridView, onClick, itemContent ->
-                    val content: @Composable () -> Unit = {
-                        LibraryItemContainer(
-                            isGridView = isGridView,
-                            onMenuClick = { menuItem = hiddenItem to item },
-                            modifier =
-                                Modifier.combinedClickable(
-                                    onClick = onClick,
-                                    onLongClickLabel = moreOptionsLabel,
-                                    onLongClick = { menuItem = hiddenItem to item },
-                                ),
-                            content = itemContent,
-                        )
-                    }
-                    if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem) {
-                        SwipeGestureHandler(
-                            onSwipeLeft = { queue(item, playNext = false) },
-                            onSwipeRight = { queue(item, playNext = true) },
-                            enabled =
-                                playerConnection != null &&
-                                    Settings.shared.swipeToSong &&
-                                    ((item is SongItem && !item.isUnavailable && !isGridView) || searchQuery.isNotBlank()) &&
-                                    !isGuestPlaybackLocked,
-                            shape = gridCellShape(),
-                            content = content,
-                        )
-                    } else {
-                        content()
-                    }
-                },
-                bottomPadding = miniPlayerInset,
-                extraBottomPadding = 0.dp,
-                scrollState = activeLibraryGridState,
             )
+        } else {
+            val podcasts = selectedFilter == LibraryFilter.PODCASTS && !Settings.shared.hidePodcasts
+            Column(Modifier.fillMaxSize().padding(top = if (podcasts) topPadding else 0.dp)) {
+                if (podcasts) {
+                    if (desktop) LibraryChips(viewModel)
+                    TextButton(onClick = { podcastExtras = !podcastExtras }) {
+                        Text(if (podcastExtras) "Saved shows" else "Episodes, channels and downloads")
+                    }
+                }
+                if (podcasts && podcastExtras) {
+                    PodcastLibraryScreen(
+                        onNavigateToPodcast = onNavigateToPodcast,
+                        onNavigateToArtist = onNavigateToArtist,
+                        onNavigateToAutoPlaylist = onNavigateToAutoPlaylist ?: {},
+                    )
+                } else LibraryContent(
+                    presentation = viewModel.shared.presentation,
+                    text = libraryContentText(),
+                    items = remember(uiState.items) { uiState.items.filterNot { it is SongItem && it.karaokeTurn != null } },
+                    autoPlaylists = emptyList(),
+                    showCategoryRow = desktop && !podcasts,
+                    hiddenItemKeys = hiddenItemKeys,
+                    isLoading = uiState.isLoading,
+                    error = uiState.error,
+                    onRetry = { viewModel.shared.refresh() },
+                    isGridView = isGridView,
+                    selectedFilter = selectedFilter,
+                    manualOrder = manualOrder,
+                    topPadding = if (podcasts) 0.dp else topPadding,
+                    onFilterChange = { selectedFilter = it },
+                    onGridViewChange = {
+                        Settings.shared.setLibraryGridView(gridFilter, it)
+                    },
+                    onManualOrderChange = {
+                        manualOrder = it
+                        Settings.shared.libraryManualOrder = it
+                    },
+                    onItemClick = { item ->
+                        handleItemClick(
+                            item,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
+                    },
+                    onPlaySongs = { songs, index -> playerConnection?.playQueue(songs, index) },
+                    currentSongId = currentSong?.id,
+                    isPlaying = isPlaying,
+                    onAutoPlaylistClick = {
+                        if (it == "uploaded") UploadNotificationState.markSeen()
+                        onNavigateToAutoPlaylist?.invoke(it)
+                    },
+                    onPlayAlbum = { album ->
+                        withSongs(album) { songs ->
+                            playerConnection?.playQueue(songs, queueTitle = album.title, finite = true)
+                        }
+                    },
+                    searchQuery = searchQuery,
+                    isSearchOpen = isSearchOpen,
+                    onSearchQueryChange = {
+                        searchQuery = it
+                        viewModel.shared.setSearchQuery(it)
+                    },
+                    onSearchToggle = { isSearchOpen = !isSearchOpen },
+                    contentMatchedSongs = contentMatchedSongs,
+                    contentSearchHasMore = contentSearchHasMore,
+                    onLoadMoreContentMatches = viewModel.shared::loadMoreContentMatches,
+                    onSearchDescendingChange = viewModel.shared::setSearchDescending,
+                    itemContainer = { hiddenItem, item, isGridView, onClick, itemContent ->
+                        val content: @Composable () -> Unit = {
+                            LibraryItemContainer(
+                                isGridView = isGridView,
+                                onMenuClick = { menuItem = hiddenItem to item },
+                                modifier =
+                                    Modifier.combinedClickable(
+                                        onClick = onClick,
+                                        onLongClickLabel = moreOptionsLabel,
+                                        onLongClick = { menuItem = hiddenItem to item },
+                                    ),
+                                content = itemContent,
+                            )
+                        }
+                        if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem) {
+                            SwipeGestureHandler(
+                                onSwipeLeft = { queue(item, playNext = false) },
+                                onSwipeRight = { queue(item, playNext = true) },
+                                enabled =
+                                    playerConnection != null &&
+                                        Settings.shared.swipeToSong &&
+                                        ((item is SongItem && !item.isUnavailable && !isGridView) || searchQuery.isNotBlank()) &&
+                                        !isGuestPlaybackLocked,
+                                shape = gridCellShape(),
+                                content = content,
+                            )
+                        } else {
+                            content()
+                        }
+                    },
+                    bottomPadding = miniPlayerInset,
+                    extraBottomPadding = 0.dp,
+                    scrollState = activeLibraryGridState,
+                )
+            }
         }
     }
 
-    menuItem?.takeIf { rootActive }?.let { (hiddenItem, item) ->
-        val hideFromLibrary = {
-            HiddenLibraryItems.hide(hiddenItem)
-            Unit
-        }
-        val autoPlaylist = autoPlaylists.firstOrNull { item == null && it.type == hiddenItem.id }
-        when {
-            autoPlaylist != null -> {
-                val playlistItem =
-                    PlaylistItem(
-                        id = "auto:${autoPlaylist.type}",
-                        title = autoPlaylist.title,
-                        thumbnail = null,
-                        author = autoPlaylist.subtitle,
+    androidx.compose.runtime.CompositionLocalProvider(LocalLibraryPinEnabled provides true) {
+        menuItem?.takeIf { rootActive }?.let { (hiddenItem, item) ->
+            val hideFromLibrary = {
+                HiddenLibraryItems.hide(hiddenItem)
+                Unit
+            }
+            val autoPlaylist = autoPlaylists.firstOrNull { item == null && it.type == hiddenItem.id }
+            when {
+                autoPlaylist != null -> {
+                    val playlistItem =
+                        PlaylistItem(
+                            id = "auto:${autoPlaylist.type}",
+                            title = autoPlaylist.title,
+                            thumbnail = null,
+                            author = autoPlaylist.subtitle,
+                        )
+                    PlaylistMenu(
+                        playlist = playlistItem,
+                        onDismiss = { menuItem = null },
+                        onPlay = {
+                            withAutoPlaylistSongs(
+                                autoPlaylist,
+                            ) { playerConnection?.playQueue(it, queueTitle = autoPlaylist.title, finite = true) }
+                        },
+                        onShuffle = {
+                            withAutoPlaylistSongs(
+                                autoPlaylist,
+                            ) {
+                                playerConnection?.shuffleQueue(it, queueTitle = autoPlaylist.title, finite = true)
+                            }
+                        },
+                        onPlayNext = { queueAutoPlaylist(autoPlaylist, playNext = true) },
+                        onAddToQueue = { queueAutoPlaylist(autoPlaylist, playNext = false) },
+                        onHideFromLibrary = hideFromLibrary,
+                        onExport = { autoPlaylistToExport = autoPlaylist },
+                        fallbackIcon = autoPlaylist.icon,
+                        loadSongs = { loadAutoPlaylistSongs(autoPlaylist.type) },
                     )
-                PlaylistMenu(
-                    playlist = playlistItem,
-                    onDismiss = { menuItem = null },
-                    onPlay = {
-                        withAutoPlaylistSongs(
-                            autoPlaylist,
-                        ) { playerConnection?.playQueue(it, queueTitle = autoPlaylist.title, finite = true) }
-                    },
-                    onShuffle = {
-                        withAutoPlaylistSongs(
-                            autoPlaylist,
-                        ) {
-                            playerConnection?.shuffleQueue(it, queueTitle = autoPlaylist.title, finite = true)
-                        }
-                    },
-                    onPlayNext = { queueAutoPlaylist(autoPlaylist, playNext = true) },
-                    onAddToQueue = { queueAutoPlaylist(autoPlaylist, playNext = false) },
-                    onHideFromLibrary = hideFromLibrary,
-                    onExport = { autoPlaylistToExport = autoPlaylist },
-                    fallbackIcon = autoPlaylist.icon,
-                    loadSongs = { loadAutoPlaylistSongs(autoPlaylist.type) },
-                )
-            }
+                }
 
-            item is SongItem -> {
-                SongMenu(
-                    song = item,
-                    isLiked = SongLikeState.isLiked(item.id),
-                    onDismiss = { menuItem = null },
-                    onPlay = { playSong(item, playerConnection, scope) },
-                    onStartRadio = { playerConnection?.startRadio(item) },
-                    onPlayNext = { playerConnection?.addToQueue(item, playNext = true) },
-                    onAddToQueue = { playerConnection?.addToQueue(item) },
-                    onLike = { SongLikeState.toggleLike(item) },
-                    onShare = { share(ShareUrls.song(item.id), shareSongText) },
-                    onGoToAlbum = item.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
-                    onGoToArtist = onNavigateToArtist,
-                    onHideFromLibrary = hideFromLibrary,
-                )
-            }
+                item is SongItem -> {
+                    SongMenu(
+                        song = item,
+                        isLiked = SongLikeState.isLiked(item.id),
+                        onDismiss = { menuItem = null },
+                        onPlay = { playSong(item, playerConnection, scope) },
+                        onStartRadio = { playerConnection?.startRadio(item) },
+                        onPlayNext = { playerConnection?.addToQueue(item, playNext = true) },
+                        onAddToQueue = { playerConnection?.addToQueue(item) },
+                        onLike = { SongLikeState.toggleLike(item) },
+                        onShare = { share(ShareUrls.song(item.id), shareSongText) },
+                        onGoToAlbum = item.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
+                        onGoToArtist = onNavigateToArtist,
+                        onHideFromLibrary = hideFromLibrary,
+                    )
+                }
 
-            item is AlbumItem -> {
-                AlbumMenu(
-                    album = item,
-                    onDismiss = { menuItem = null },
-                    onPlay = { playerConnection?.playAlbum(item.id, item.title) },
-                    onShuffle = {
-                        playerConnection?.playAlbum(item.id, item.title, shuffle = true)
-                    },
-                    onShare = { share(ShareUrls.album(item.id), shareAlbumText) },
-                    onPlayNext = { queue(item, playNext = true) },
-                    onAddToQueue = { queue(item, playNext = false) },
-                    onGoToArtist = onNavigateToArtist,
-                    onHideFromLibrary = hideFromLibrary,
-                    onExport = { exportItem = item },
-                )
-            }
+                item is AlbumItem -> {
+                    AlbumMenu(
+                        album = item,
+                        onDismiss = { menuItem = null },
+                        onPlay = { playerConnection?.playAlbum(item.id, item.title) },
+                        onShuffle = {
+                            playerConnection?.playAlbum(item.id, item.title, shuffle = true)
+                        },
+                        onShare = { share(ShareUrls.album(item.id), shareAlbumText) },
+                        onPlayNext = { queue(item, playNext = true) },
+                        onAddToQueue = { queue(item, playNext = false) },
+                        onGoToArtist = onNavigateToArtist,
+                        onHideFromLibrary = hideFromLibrary,
+                        onExport = { exportItem = item },
+                    )
+                }
 
-            item is ArtistItem -> {
-                ArtistMenu(
-                    artist = item,
-                    onDismiss = { menuItem = null },
-                    onShuffle = {
-                        withSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
-                        }
-                    },
-                    onShare = { share(ShareUrls.artist(item.id), shareArtistText) },
-                    onHideFromLibrary = hideFromLibrary,
-                )
-            }
-
-            item is PlaylistItem -> {
-                val isHistoryPlaylist = isHistoryPlaylistId(item.id)
-                PlaylistMenu(
-                    playlist = item,
-                    onDismiss = { menuItem = null },
-                    onPlay = {
-                        if (item.isLocal) {
-                            withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) }
-                        } else {
-                            playerConnection?.playPlaylist(item.id, item.title)
-                        }
-                    },
-                    onShuffle = {
-                        if (item.isLocal) {
-                            withSongs(item) { playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true) }
-                        } else {
-                            playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
-                        }
-                    },
-                    onShare =
-                        item.takeUnless { it.isLocal }?.let {
-                            {
-                                share(
-                                    ShareUrls.playlist(item.id),
-                                    sharePlaylistText,
-                                )
+                item is ArtistItem -> {
+                    ArtistMenu(
+                        artist = item,
+                        onDismiss = { menuItem = null },
+                        onShuffle = {
+                            withSongs(item) {
+                                playerConnection?.shuffleQueue(it, queueTitle = item.title)
                             }
                         },
-                    onPlayNext = { queue(item, playNext = true) },
-                    onAddToQueue = { queue(item, playNext = false) },
-                    onRename =
-                        item.takeIf { it.isEditable }?.let { playlist ->
-                            {
-                                renameName.setTextAndPlaceCursorAtEnd(playlist.title)
-                                playlistToRename = playlist
+                        onShare = { share(ShareUrls.artist(item.id), shareArtistText) },
+                        onHideFromLibrary = hideFromLibrary,
+                    )
+                }
+
+                item is PlaylistItem -> {
+                    val isHistoryPlaylist = isHistoryPlaylistId(item.id)
+                    PlaylistMenu(
+                        playlist = item,
+                        onDismiss = { menuItem = null },
+                        onPlay = {
+                            if (item.isLocal) {
+                                withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) }
+                            } else {
+                                playerConnection?.playPlaylist(item.id, item.title)
                             }
                         },
-                    onDelete = { deleteConfirmation.open(item) }.takeUnless { isHistoryPlaylist },
-                    onHideFromLibrary = hideFromLibrary.takeUnless { isHistoryPlaylist },
-                    onExport = { exportItem = item },
-                    loadSongs = { loadSongs(item) },
-                )
-            }
+                        onShuffle = {
+                            if (item.isLocal) {
+                                withSongs(item) { playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true) }
+                            } else {
+                                playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
+                            }
+                        },
+                        onShare =
+                            item.takeUnless { it.isLocal }?.let {
+                                {
+                                    share(
+                                        ShareUrls.playlist(item.id),
+                                        sharePlaylistText,
+                                    )
+                                }
+                            },
+                        onPlayNext = { queue(item, playNext = true) },
+                        onAddToQueue = { queue(item, playNext = false) },
+                        onRename =
+                            item.takeIf { it.isEditable }?.let { playlist ->
+                                {
+                                    renameName.setTextAndPlaceCursorAtEnd(playlist.title)
+                                    playlistToRename = playlist
+                                }
+                            },
+                        onDelete = { deleteConfirmation.open(item) }.takeUnless { isHistoryPlaylist },
+                        onHideFromLibrary = hideFromLibrary.takeUnless { isHistoryPlaylist },
+                        onExport = { exportItem = item },
+                        loadSongs = { loadSongs(item) },
+                    )
+                }
 
-            item is PodcastItem -> {
-                PodcastMenu(
-                    podcast = item,
-                    onDismiss = { menuItem = null },
-                    onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
-                    onShuffle = {
-                        withSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
+                item is PodcastItem -> {
+                    PodcastMenu(
+                        podcast = item,
+                        onDismiss = { menuItem = null },
+                        onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
+                        onShuffle = {
+                            withSongs(item) {
+                                playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
+                            }
+                        },
+                        onShare = { share(ShareUrls.podcast(item.id), sharePodcastText) },
+                        onPlayNext = { queue(item, playNext = true) },
+                        onAddToQueue = { queue(item, playNext = false) },
+                        onRemoveFromLibrary = hideFromLibrary,
+                    )
+                }
+
+                else -> {
+                    AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
+                            ListItem(
+                                leadingContent = { Icon(LuctifyIcons.Filled.VisibilityOff, contentDescription = null) },
+                                modifier =
+                                    Modifier
+                                        .tvFocusHighlight(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            hideFromLibrary()
+                                            menuItem = null
+                                        }.padding(horizontal = 4.dp),
+                                elevation = ListItemDefaults.elevation(elevation = 0.dp),
+                            ) { Text(stringResource(Res.string.hide_from_library)) }
                         }
-                    },
-                    onShare = { share(ShareUrls.podcast(item.id), sharePodcastText) },
-                    onPlayNext = { queue(item, playNext = true) },
-                    onAddToQueue = { queue(item, playNext = false) },
-                    onRemoveFromLibrary = hideFromLibrary,
-                )
-            }
-
-            else -> {
-                AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
-                        ListItem(
-                            leadingContent = { Icon(LuctifyIcons.Filled.VisibilityOff, contentDescription = null) },
-                            modifier =
-                                Modifier
-                                    .tvFocusHighlight(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        hideFromLibrary()
-                                        menuItem = null
-                                    }.padding(horizontal = 4.dp),
-                            elevation = ListItemDefaults.elevation(elevation = 0.dp),
-                        ) { Text(stringResource(Res.string.hide_from_library)) }
                     }
                 }
             }
@@ -810,7 +804,7 @@ fun LibraryScreen(
             ) { content() }
         }
 
-        ScrollingAddButton(
+        if (selectedFilter == LibraryFilter.PLAYLISTS) ScrollingAddButton(
             label = stringResource(Res.string.new_playlist),
             onClick = { showNewPlaylistMenu = true },
             state = rememberScrollingFabState(activeLibraryGridState),

@@ -70,7 +70,7 @@ fun PlaylistMenu(
             onDelete = onDelete,
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !download.isConfirming() }) {
-        MediaMenuSheetContent(model)
+        MediaMenuSheetContent(com.luctify.android.ui.screens.withLibraryPin(model, playlist, onDismiss))
     }
     download.confirmationDialog(onDismiss)
 }

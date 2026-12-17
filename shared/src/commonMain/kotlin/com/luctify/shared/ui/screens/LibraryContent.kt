@@ -274,6 +274,7 @@ fun LibraryContent(
     onLoadMoreContentMatches: () -> Unit = {},
     onSearchDescendingChange: (Boolean) -> Unit = {},
     onPlayAlbum: ((AlbumItem) -> Unit)? = null,
+    showCategoryRow: Boolean = true,
     presentation: LibraryPresentation = remember { LibraryPresentation() },
 ) {
     val currentSongIdState = rememberUpdatedState(currentSongId)
@@ -491,6 +492,7 @@ fun LibraryContent(
                     ) {
                         item(key = "library_header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
                             LibraryHeader(
+                                showCategoryRow = showCategoryRow,
                                 text = text,
                                 selectedFilter = effectiveFilter,
                                 isGridView = isGridView,
@@ -675,6 +677,7 @@ private fun Modifier.libraryGridPinch(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LibraryHeader(
+    showCategoryRow: Boolean,
     text: LibraryContentText,
     selectedFilter: LibraryFilter?,
     isGridView: Boolean,
@@ -692,7 +695,7 @@ private fun LibraryHeader(
     val sorting = Settings.shared.librarySorting(sortingFilter)
     val ascending = sorting.direction == SortDirection.ASCENDING
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChipShelf(
+        if (showCategoryRow) ChipShelf(
             options = LibraryFilter.entries.filterNot { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts },
             selectedOption = selectedFilter,
             onSelectionChange = onFilterChange,
@@ -967,7 +970,7 @@ private fun AutoPlaylistBadge(
 }
 
 @Composable
-private fun LibraryItem(
+fun LibraryItem(
     artistLabel: String,
     item: YTItem,
     isGridView: Boolean,
@@ -1089,7 +1092,7 @@ private data class LibraryLayout(
 private val YTItem.libraryReorderKey: String
     get() = "${this::class.simpleName}_$id"
 
-internal fun List<YTItem>.filterForLibrary(
+fun List<YTItem>.filterForLibrary(
     filter: LibraryFilter?,
     hiddenItemKeys: Set<HiddenLibraryItemKey>,
 ): List<YTItem> =

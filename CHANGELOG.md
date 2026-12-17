@@ -4,6 +4,27 @@ All notable changes to **Luctify** are documented in this file.
 
 ---
 
+## [4.3.6] - 2026-12-17
+
+- **Version Code** `4030006`
+- **Luctify Pulse.** Instant Mix now shows layered cover art and separate buttons to play your mix or identify a song. Pulse colors follow your theme.
+- **Song recognition.** Animated rings and a live waveform respond to the music. When a match appears, tap Play, mark it as a favorite, add it to a playlist, or listen again.
+- **Home and Your Library.** Category filters now share the same layout, spacing, and colors.
+- **Karaoke navigation.** Karaoke now uses the same navigation layout as Music Mode, with a live queue count and space for the mini-player above the bar.
+
+---
+
+## [4.3.5] - 2026-12-16
+
+- **Version Code** `4030005`
+- **Your Library.** Browse saved playlists, artists, albums, podcasts, and recently added music in separate sections. Use the filters at the top to explore each category.
+- **Quick access.** Reorder or hide shortcuts, check live counts, and pin favorite items to your library.
+- **Your Artists.** Tap + to discover, search for, and add several artists without leaving your library.
+- **Your Playlists.** Create playlists from the section header and swipe through covers with smoother animations that snap into place.
+- **Home icon.** Fixed a bug that showed the library icon when Home was selected.
+
+---
+
 ## [4.3.4] - 2026-12-15
 
 - **Version Code** `4030004`

@@ -258,7 +258,7 @@ fun SongMenu(
             sheetState = menuSheetState,
             canDismiss = { !downloadAction.isConfirming() },
         ) {
-            MediaMenuSheetContent(model)
+            MediaMenuSheetContent(com.luctify.android.ui.screens.withLibraryPin(model, song, onDismiss))
         }
     }
 }

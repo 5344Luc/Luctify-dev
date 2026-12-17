@@ -30,12 +30,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -76,7 +75,6 @@ val LocalFloatingNavBar = compositionLocalOf { false }
 
 private val BottomBarContentHeight = 70.dp
 private val BottomBarCornerRadius = 26.dp
-private val BottomBarItemWidth = 64.dp
 private val BottomBarPillWidth = 56.dp
 private val BottomBarPillHeight = 30.dp
 
@@ -182,7 +180,7 @@ internal fun <T> FloatingNavigationBar(
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                    .height(BottomBarContentHeight)
+                    .heightIn(min = BottomBarContentHeight)
                     .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
@@ -192,7 +190,7 @@ internal fun <T> FloatingNavigationBar(
                     item = item,
                     selected = item.key == selectedKey,
                     onClick = { onSelect(item.key) },
-                    modifier = itemModifier(item.key),
+                    modifier = itemModifier(item.key).weight(if (item.key == Screen.Library) 1.36f else 1f),
                 )
             }
         }
@@ -229,7 +227,6 @@ private fun <T> BottomNavItem(
     Column(
         modifier =
             modifier
-                .width(BottomBarItemWidth)
                 .clip(RoundedCornerShape(16.dp))
                 .focusOutline(RoundedCornerShape(16.dp))
                 .selectable(
@@ -257,12 +254,22 @@ private fun <T> BottomNavItem(
                         }.clip(CircleShape)
                         .background(colorScheme.secondaryContainer),
             )
-            Icon(
-                imageVector = if (selected) item.selectedIcon else item.icon,
-                contentDescription = item.label,
-                tint = iconColor,
-                modifier = Modifier.size(22.dp),
-            )
+            androidx.compose.material3.BadgedBox(
+                badge = {
+                    if (item.badgeCount > 0) {
+                        androidx.compose.material3.Badge {
+                            Text(if (item.badgeCount > 99) "99+" else item.badgeCount.toString())
+                        }
+                    }
+                },
+            ) {
+                Icon(
+                    imageVector = if (selected) item.selectedIcon else item.icon,
+                    contentDescription = item.label,
+                    tint = iconColor,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
         Text(
             text = item.label,
@@ -270,7 +277,8 @@ private fun <T> BottomNavItem(
             fontSize = 12.sp,
             lineHeight = 14.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = if (item.key == Screen.Library) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )
     }

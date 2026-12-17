@@ -10,7 +10,6 @@
 
 package com.luctify.android.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -39,12 +38,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
@@ -69,8 +64,14 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import com.luctify.shared.ui.navigation.AdaptiveLayout
+import com.luctify.shared.ui.navigation.AdaptiveNavigationItem
+import com.luctify.shared.ui.navigation.AdaptiveNavigationScaffold
+import com.luctify.shared.ui.navigation.isNavigationBar
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -186,121 +187,60 @@ private fun karaokeTextReadable(foreground: Color, background: Color): Boolean {
     return (max(a, b) + 0.05f) / (min(a, b) + 0.05f) >= 4.5f
 }
 
-internal const val KaraokeRailWidthDp = 94
-
 @Composable
 internal fun KaraokeScaffold(
     tab: KaraokeTab,
     onSelectTab: (KaraokeTab) -> Unit,
-    compact: Boolean,
+    layout: AdaptiveLayout,
+    floatingNavigation: Boolean,
     queueCount: Int,
     modifier: Modifier = Modifier,
     dock: (@Composable () -> Unit)?,
     content: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier.fillMaxSize().background(colors.surface)
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
-            .windowInsetsPadding(WindowInsets.statusBars),
-    ) {
-        Row(Modifier.weight(1f).fillMaxWidth()) {
-            if (!compact) KaraokeRail(tab, onSelectTab, queueCount)
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-                if (!compact && dock != null) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { dock() }
-                }
-            }
+    val destinations = KaraokeTab.entries.map { item ->
+        val (label, outline, filled) = when (item) {
+            KaraokeTab.SING -> Triple("Sing", R.drawable.karaoke_symbol_mic_external_on, R.drawable.karaoke_symbol_mic_external_on_filled)
+            KaraokeTab.SEARCH -> Triple("Search", R.drawable.nav_music_search0, R.drawable.nav_music_search1)
+            KaraokeTab.QUEUE -> Triple("Queue", R.drawable.karaoke_symbol_shuffle, R.drawable.karaoke_symbol_shuffle_filled)
+            KaraokeTab.SONGBOOK -> Triple("Songbook", R.drawable.karaoke_symbol_menu_book, R.drawable.karaoke_symbol_menu_book_filled)
         }
-        if (compact) dock?.invoke()
-        if (compact) {
-            Row(
-                Modifier.fillMaxWidth().background(colors.surface)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .selectableGroup().padding(horizontal = 14.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                KaraokeTab.entries.forEach { item ->
-                    KaraokeDestination(item, tab, queueCount, { onSelectTab(item) }, rail = false, Modifier.weight(1f))
-                }
-            }
-        } else {
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.navigationBars))
-        }
-    }
-}
-
-@Composable
-private fun KaraokeRail(tab: KaraokeTab, onSelect: (KaraokeTab) -> Unit, queueCount: Int) {
-    androidx.compose.foundation.lazy.LazyColumn(
-        modifier = Modifier.width(KaraokeRailWidthDp.dp).fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh).selectableGroup()
-            .padding(horizontal = 8.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-        items(KaraokeTab.entries.size) { index ->
-            val item = KaraokeTab.entries[index]
-            KaraokeDestination(item, tab, queueCount, { onSelect(item) }, rail = true, Modifier.fillMaxWidth())
-        }
-    }
-}
-
-@Composable
-private fun KaraokeDestination(
-    item: KaraokeTab,
-    active: KaraokeTab,
-    count: Int,
-    onSelect: () -> Unit,
-    rail: Boolean,
-    modifier: Modifier,
-) {
-    val selected = item == active
-    val label = when (item) {
-        KaraokeTab.SING -> "Sing"
-        KaraokeTab.SEARCH -> "Search"
-        KaraokeTab.QUEUE -> "Queue"
-        KaraokeTab.SONGBOOK -> "Songbook"
-    }
-    val colors = MaterialTheme.colorScheme
-    val indicator by animateColorAsState(
-        if (selected) colors.primary else Color.Transparent,
-        label = "Karaoke destination",
-    )
-    val iconTint = if (selected) colors.onPrimary else colors.onSurfaceVariant
-    val symbol = when (item) {
-        KaraokeTab.SING -> if (selected) R.drawable.karaoke_symbol_mic_external_on_filled else R.drawable.karaoke_symbol_mic_external_on
-        KaraokeTab.SEARCH -> R.drawable.karaoke_symbol_search
-        KaraokeTab.QUEUE -> if (selected) R.drawable.karaoke_symbol_shuffle_filled else R.drawable.karaoke_symbol_shuffle
-        KaraokeTab.SONGBOOK -> if (selected) R.drawable.karaoke_symbol_menu_book_filled else R.drawable.karaoke_symbol_menu_book
-    }
-    Column(
-        modifier.clip(CircleShape)
-            .background(indicator)
-            .selectable(selected, onClick = onSelect, role = Role.Tab)
-            .heightIn(min = if (rail) 72.dp else 52.dp)
-            .padding(vertical = 5.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        BadgedBox(badge = {
-            if (item == KaraokeTab.QUEUE && count > 0) {
-                Badge(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-                    Text(if (count > 99) "99+" else count.toString())
-                }
-            }
-        }) {
-            Icon(painterResource(symbol), contentDescription = null, modifier = Modifier.size(24.dp), tint = iconTint)
-        }
-        Text(
-            label,
-            color = if (selected) iconTint else colors.onSurface,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = if (LocalDensity.current.fontScale > 1.4f) 2 else 1,
-            overflow = TextOverflow.Ellipsis,
+        AdaptiveNavigationItem(
+            key = item,
+            label = label,
+            icon = ImageVector.vectorResource(outline),
+            selectedIcon = ImageVector.vectorResource(filled),
+            badgeCount = if (item == KaraokeTab.QUEUE) queueCount else 0,
         )
+    }
+    val rail = !layout.navigationSuiteType.isNavigationBar
+    var occupied by remember(layout.navigationSuiteType, floatingNavigation) { mutableStateOf(0.dp) }
+    AdaptiveNavigationScaffold(
+        layout = layout,
+        items = destinations,
+        selectedKey = tab,
+        onSelect = onSelectTab,
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)),
+        floatingNavigation = floatingNavigation,
+        onFloatingNavigationOccupiedHeightChanged = { occupied = it },
+        navigationSuiteColors = NavigationSuiteDefaults.colors(
+            navigationBarContainerColor = Color.Transparent,
+            navigationRailContainerColor = Color.Transparent,
+        ),
+        isSidebarExpanded = false,
+        isSidebarExpandable = false,
+        navigationItemVerticalArrangement = Arrangement.Center,
+    ) {
+        // Only the floating bar overlays content. Other bars reserve their own space.
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
+                .then(if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier)
+                .padding(bottom = if (floatingNavigation) occupied else 0.dp),
+        ) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            if (dock != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { dock() }
+        }
     }
 }
 

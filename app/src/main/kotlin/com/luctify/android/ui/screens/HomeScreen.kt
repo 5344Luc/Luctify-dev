@@ -198,6 +198,7 @@ fun HomeScreen(
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
+    pulseName: String = "",
 ) {
     val playerNotReadyText = stringResource(Res.string.player_not_ready)
     val noPlayableItemsText = stringResource(Res.string.no_playable_items)
@@ -506,6 +507,13 @@ fun HomeScreen(
                             item(key = "luctify_pulse_hero") {
                                 LuctifyPulseCard(
                                     selectedMood = selectedChip?.title,
+                                    listenerName = pulseName,
+                                    artwork = remember(uiState) {
+                                        musicCandidates(uiState.loadedHomeSongs(), isHomeItemEnabled)
+                                            .asSequence()
+                                            .mapNotNull { it.thumbnail?.takeIf(String::isNotBlank) }
+                                            .distinct().take(3).toList()
+                                    },
                                     onPlayPulse = ::playPulse,
                                     onRecognizeMusic = onNavigateToRecognition.takeUnless { isTv },
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -745,6 +753,28 @@ private fun HomeSpeedDialSurpriseMenu(
 }
 
 @Composable
+internal fun MusicHeaderChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    androidx.compose.material3.FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = leadingIcon,
+        shape = CircleShape,
+        border = null,
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    )
+}
+
+@Composable
 internal fun HomeTopBar(
     chips: List<Chip>,
     selectedChip: Chip?,
@@ -755,6 +785,7 @@ internal fun HomeTopBar(
     modifier: Modifier = Modifier,
     profileImageUrl: String? = null,
     isWrappedSelected: Boolean = false,
+    libraryFilters: (@Composable () -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Column(
@@ -789,64 +820,30 @@ internal fun HomeTopBar(
                         .height(22.dp)
                         .background(colorScheme.onSurface.copy(alpha = 0.18f)),
             )
-            LazyRow(
+            val moodScroll = androidx.compose.foundation.lazy.rememberLazyListState()
+            if (libraryFilters != null) libraryFilters() else LazyRow(
+                state = moodScroll,
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 item(key = "wrapped_chip") {
-                    Surface(
+                    MusicHeaderChip(
+                        label = stringResource(Res.string.wrapped_chip),
+                        selected = isWrappedSelected,
                         onClick = onWrappedClick,
-                        modifier = Modifier.height(36.dp),
-                        shape = CircleShape,
-                        color = if (isWrappedSelected) colorScheme.primary else colorScheme.primaryContainer,
-                        contentColor = if (isWrappedSelected) colorScheme.onPrimary else colorScheme.onPrimaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = LuctifyIcons.Outlined.AutoAwesome,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = stringResource(Res.string.wrapped_chip),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                        leadingIcon = { Icon(LuctifyIcons.Outlined.AutoAwesome, null, Modifier.size(16.dp)) },
+                    )
                 }
                 itemsIndexed(
                     items = chips,
                     key = { index, chip -> "${index}_${chip.params.orEmpty()}_${chip.title}" },
                 ) { _, chip ->
-                    val isSelected = chip == selectedChip
-                    Surface(
+                    MusicHeaderChip(
+                        label = chip.title,
+                        selected = !isWrappedSelected && chip == selectedChip,
                         onClick = { onChipClick(chip) },
-                        modifier = Modifier.height(36.dp),
-                        shape = CircleShape,
-                        color = if (isSelected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
-                        contentColor = if (isSelected) colorScheme.onSecondaryContainer else colorScheme.onSurface,
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = chip.title,
-                                fontSize = 14.sp,
-                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }

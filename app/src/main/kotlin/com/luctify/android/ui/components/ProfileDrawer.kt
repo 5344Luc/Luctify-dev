@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -98,6 +99,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -106,6 +109,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luctify.android.BuildConfig
@@ -131,6 +135,7 @@ import java.io.File
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
+private const val CLOUD_SYNC_ENABLED = false
 private const val LUCTIFY_KOFI_URL = "https://ko-fi.com/5344louie"
 private val DrawerMaxWidth = 360.dp
 private val DrawerCornerRadius = 30.dp
@@ -597,7 +602,7 @@ internal fun ProfileDrawerContent(
             if (prefs.drawerActivity) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     DrawerHeading(stringResource(Res.string.drawer_your))
-                    DrawerPair(minWidth = 238, gap = 10) { cardModifier ->
+                    DrawerPair(minWidth = if (isKaraokeMode) 238 else 0, gap = 10) { cardModifier ->
                         val actions = if (isKaraokeMode) listOf(
                             Triple(icons.MenuBook, Res.string.drawer_book, onBook),
                             Triple(LuctifyIcons.AutoMirrored.Outlined.QueueMusic, Res.string.drawer_queue, onQueue),
@@ -609,7 +614,22 @@ internal fun ProfileDrawerContent(
                         (if (reverse) actions.reversed() else actions).forEachIndexed { i, (icon, label, action) ->
                             Surface(onClick = { open(action) }, modifier = cardModifier,
                                 shape = group, color = if (i == 0) c.primaryContainer else c.tertiaryContainer) {
-                                Column(Modifier.heightIn(min = if (compact) 84.dp else 106.dp)
+                                if (!isKaraokeMode) {
+                                    Row(
+                                        Modifier.heightIn(min = if (compact) 58.dp else 70.dp)
+                                            .drawerWaves(if (i == 0) c.primary else c.tertiary)
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(icon, null, Modifier.size(22.dp))
+                                        Text(
+                                            stringResource(label), Modifier.weight(1f),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                } else Column(Modifier.heightIn(min = if (compact) 84.dp else 106.dp)
                                     .drawerWaves(if (i == 0) c.primary else c.tertiary).padding(14.dp),
                                     verticalArrangement = Arrangement.SpaceBetween) {
                                     Icon(icon, null, Modifier.size(28.dp))
@@ -640,7 +660,11 @@ internal fun ProfileDrawerContent(
                     }
                 }
             }
-            DrawerCloud(drawerOpen, cloudSyncState, onCloudSignInDiscord, onCloudSignInFacebook, onCloudSyncNow, onCloudSignOut)
+            if (CLOUD_SYNC_ENABLED) {
+                DrawerCloud(drawerOpen, cloudSyncState, onCloudSignInDiscord, onCloudSignInFacebook, onCloudSyncNow, onCloudSignOut)
+            } else {
+                DisabledDrawerCloud()
+            }
             Surface(onClick = { open(onSupportClick) }, shape = group, color = c.tertiaryContainer) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -756,6 +780,53 @@ private fun DrawerArtwork(karaoke: Boolean) {
         }
         Icon(LuctifyIcons.Outlined.MusicNote, null, Modifier.align(Alignment.TopEnd).padding(end = 58.dp, top = 4.dp).size(18.dp), tint = tone)
         if (karaoke) DrawerMic(tone, Modifier.align(Alignment.BottomEnd).offset(x = 12.dp).size(60.dp).rtlMirror())
+    }
+}
+
+@Composable
+private fun DisabledDrawerCloud() {
+    val c = MaterialTheme.colorScheme
+    val ink = c.onSurface.copy(alpha = .38f)
+    val fill = c.onSurface.copy(alpha = .12f)
+    Column(
+        Modifier.fillMaxWidth().background(c.surfaceContainerHigh, RoundedCornerShape(24.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(LuctifyIcons.Outlined.CloudUpload, null, Modifier.size(36.dp), tint = ink)
+            Column(Modifier.weight(1f)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(Res.string.drawer_cloud), color = ink,
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(Res.string.drawer_coming_soon),
+                        Modifier.background(fill, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+                        color = ink, style = MaterialTheme.typography.labelSmall)
+                }
+                Text(stringResource(Res.string.drawer_cloud_soon), color = ink, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        DrawerPair(minWidth = 255, gap = 8) { modifier ->
+            CloudSyncProvider.entries.forEach { provider ->
+                val discord = provider == CloudSyncProvider.DISCORD
+                Surface(
+                    modifier = modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() },
+                    shape = CircleShape, color = fill, contentColor = ink,
+                ) {
+                    Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (discord) {
+                            Icon(LuctifyIconsBrand.Discord, null, Modifier.size(22.dp), tint = ink)
+                        } else {
+                            Icon(androidx.compose.ui.res.painterResource(com.luctify.android.R.drawable.drawer_facebook_disabled),
+                                null, Modifier.size(22.dp), tint = ink)
+                        }
+                        Text(stringResource(if (discord) Res.string.drawer_discord else Res.string.drawer_facebook),
+                            style = MaterialTheme.typography.labelLarge, color = ink)
+                    }
+                }
+            }
+        }
     }
 }
 

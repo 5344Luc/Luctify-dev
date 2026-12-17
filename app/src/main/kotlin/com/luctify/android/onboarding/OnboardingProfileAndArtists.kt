@@ -937,7 +937,7 @@ private fun OnboardingArtistTile(
     }
 }
 
-private suspend fun fetchDynamicStarterArtists(): List<OnboardingFavoriteArtist> =
+internal suspend fun fetchDynamicStarterArtists(): List<OnboardingFavoriteArtist> =
     withContext(Dispatchers.IO) {
         val repository = GlobalYouTubeRepository.instance
         val discovered = LinkedHashMap<String, OnboardingFavoriteArtist>()
