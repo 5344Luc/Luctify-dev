@@ -937,7 +937,7 @@ private fun OnboardingArtistTile(
     }
 }
 
-internal suspend fun fetchDynamicStarterArtists(): List<OnboardingFavoriteArtist> =
+internal suspend fun fetchDynamicStarterArtists(forLibrary: Boolean = false): List<OnboardingFavoriteArtist> =
     withContext(Dispatchers.IO) {
         val repository = GlobalYouTubeRepository.instance
         val discovered = LinkedHashMap<String, OnboardingFavoriteArtist>()
@@ -993,12 +993,12 @@ internal suspend fun fetchDynamicStarterArtists(): List<OnboardingFavoriteArtist
                     }
                 }
             }
-            if (discovered.size >= 18) break
+            if (!forLibrary && discovered.size >= 18) break
         }
 
-        if (discovered.size < 18) {
+        if (forLibrary || discovered.size < 18) {
             fallbackArtistRefs.forEach { (id, nameAndThumb) ->
-                if (discovered.size < 24 && id !in discovered) {
+                if ((forLibrary || discovered.size < 24) && id !in discovered) {
                     discovered[id] =
                         OnboardingFavoriteArtist(
                             id = id,
@@ -1009,7 +1009,7 @@ internal suspend fun fetchDynamicStarterArtists(): List<OnboardingFavoriteArtist
             }
         }
 
-        discovered.values.take(24)
+        if (forLibrary) discovered.values.toList() else discovered.values.take(24)
     }
 
 private suspend fun fetchRelatedArtists(artistId: String): List<OnboardingFavoriteArtist> =

@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luctify.shared.generated.resources.Res
+import com.luctify.shared.generated.resources.search
 import com.luctify.shared.generated.resources.remove_recent_search_action
 import com.luctify.shared.model.AlbumItem
 import com.luctify.shared.model.SearchFilter
@@ -114,6 +115,7 @@ data class SearchScreenText(
 fun SearchScreen(
     uiState: SearchViewModel.SearchUiState,
     text: SearchScreenText,
+    onIdentify: (() -> Unit)? = null,
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
     onBack: () -> Unit,
@@ -167,6 +169,13 @@ fun SearchScreen(
             val isWide = maxWidth.widthBreakpoint >= AdaptiveWidthBreakpoint.MEDIUM
 
             Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (showSearchBar && onIdentify != null) {
+                    Text(
+                        stringResource(Res.string.search),
+                        modifier = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
+                }
                 if (showSearchBar) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(end = searchBarEndPadding),
@@ -194,6 +203,7 @@ fun SearchScreen(
                 SearchContent(
                     uiState = uiState,
                     text = text.contentText,
+                    onIdentify = onIdentify,
                     onItemClick = {
                         dismissKeyboard()
                         onItemClick(it)

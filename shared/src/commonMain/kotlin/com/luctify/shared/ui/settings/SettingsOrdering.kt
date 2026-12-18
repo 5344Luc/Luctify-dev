@@ -160,6 +160,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                 SettingsPageId.PRIVACY to "history" -> {
                     listOf(
                         "pauseListenHistory",
+                        "pauseSingingStats",
                         "pauseSearchHistory",
                         "hideRecentSearches",
                         "clearSearchHistory",

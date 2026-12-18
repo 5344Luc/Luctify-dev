@@ -73,6 +73,9 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
         tone = SettingsTone.CYAN,
     ) {
         group("history", stringResource(Res.string.history)) {
+            switch("pauseSingingStats", stringResource(Res.string.singing_pause), checked = settings.pauseSingingStats) {
+                settings.pauseSingingStats = it
+            }
             switch("pauseListenHistory", stringResource(Res.string.pause_listen_history), checked = settings.pauseListenHistory) {
                 settings.pauseListenHistory = it
             }

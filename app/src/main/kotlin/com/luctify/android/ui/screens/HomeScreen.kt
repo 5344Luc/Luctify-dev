@@ -786,6 +786,7 @@ internal fun HomeTopBar(
     profileImageUrl: String? = null,
     isWrappedSelected: Boolean = false,
     libraryFilters: (@Composable () -> Unit)? = null,
+    showSettingsShortcut: Boolean = true,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Column(
@@ -808,7 +809,7 @@ internal fun HomeTopBar(
                 contentDescription = stringResource(Res.string.profile),
                 profileImageUrl = profileImageUrl,
             )
-            HomeTopBarCircleButton(
+            if (showSettingsShortcut) HomeTopBarCircleButton(
                 onClick = onSettingsClick,
                 contentDescription = stringResource(Res.string.settings),
                 icon = LuctifyIcons.Outlined.Settings,

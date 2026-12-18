@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,7 +115,7 @@ fun StatsScreen(
         AndroidWrappedScreen(onBack = { showWrapped = false }, useFixedChrome = false)
         return
     }
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val playItem = rememberStatisticsPlaybackAction()
     val openItemMenu = rememberStatisticsItemMenu(uiState, viewModel)
     StatisticsScreen(
@@ -165,7 +165,7 @@ fun StatsDetailScreen(
     onNavigateBack: () -> Unit,
     viewModel: StatsViewModel = koinViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val selectedPeriod = remember(period) { StatsPeriod.entries.firstOrNull { it.name == period } ?: StatsPeriod.WEEK }
     val selectedDetail = remember(detail) { StatisticsDetail.entries.firstOrNull { it.name == detail } ?: StatisticsDetail.TRACKS }
     val playItem = rememberStatisticsPlaybackAction()

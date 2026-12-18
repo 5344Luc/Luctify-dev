@@ -291,6 +291,9 @@ import com.luctify.shared.db.entities.KIND_DOWNLOAD
 import com.luctify.shared.db.isHistoryPlaylistId
 import com.luctify.shared.deviceconnect.DeviceConnectPairingHost
 import com.luctify.shared.generated.resources.Res
+import com.luctify.shared.generated.resources.music_history
+import com.luctify.shared.generated.resources.music_local
+import com.luctify.shared.ui.menu.BuiltinPlaylistMenuButton
 import com.luctify.shared.generated.resources.action_login
 import com.luctify.shared.generated.resources.unknown
 import com.luctify.shared.generated.resources.action_not_now
@@ -907,6 +910,8 @@ fun LuctifyApp(
             !showFixedHeader && navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
         val profileDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+        var singingStatsOpen by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(isKaraokeMode) { if (!isKaraokeMode) singingStatsOpen = false }
         var karaokeTab by rememberSaveable { mutableStateOf(KaraokeTab.SING) }
 
         val openProfileDrawer: () -> Unit = {
@@ -1466,8 +1471,8 @@ fun LuctifyApp(
                                 onSettings = { navigator.navigate(Screen.Settings) },
                                 onPersonalize = { navigator.navigate(Screen.SettingsPage(SettingsPageId.APPEARANCE)) },
                                 onAbout = { navigator.navigate(Screen.About) },
-                                onQueue = { karaokeTab = KaraokeTab.QUEUE },
-                                onBook = { karaokeTab = KaraokeTab.SONGBOOK },
+                                onQueue = { singingStatsOpen = false; karaokeTab = KaraokeTab.QUEUE },
+                                onSingingStats = { singingStatsOpen = true },
                                 onNavigateToLogin = { navigator.navigate(Screen.Login) },
                                 onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
                                 onNavigateToSwitchChannel = { navigator.navigate(Screen.SwitchChannel) },
@@ -1530,6 +1535,10 @@ fun LuctifyApp(
                             if (showKaraoke) {
                                 KaraokeMode(
                                     activeTab = karaokeTab,
+                                    statsOpen = singingStatsOpen,
+                                    closeStats = { singingStatsOpen = false },
+                                    privacy = { navigator.navigate(Screen.SettingsPage(SettingsPageId.PRIVACY)) },
+
                                     onSelectTab = { karaokeTab = it },
                                     layout = adaptiveLayout,
                                     floatingNavigation = floatingBarEnabled,
@@ -1558,6 +1567,7 @@ fun LuctifyApp(
                                     showPlayerOptions = showKaraokePlayerOptions,
                                     onDismissPlayerOptions = { showKaraokePlayerOptions = false },
                                     onViewTabFromPlayer = { tab ->
+                                        singingStatsOpen = false
                                         karaokeTab = tab
                                         playerBottomSheetState.collapseSoft()
                                     },
@@ -1990,8 +2000,22 @@ fun LuctifyApp(
                                                             Settings.shared.localProfileAvatarUri.takeIf { it.isNotBlank() }
                                                         }
                                                     HomeTopBar(
+                                                        showSettingsShortcut = currentRoute != Screen.LocalFiles && currentRoute != Screen.History,
                                                         libraryFilters = if (currentRoute == Screen.Library) {
                                                             { com.luctify.android.ui.screens.LibraryChips(libraryViewModel, libraryChipScroll) }
+                                                        } else if (currentRoute == Screen.History || currentRoute == Screen.LocalFiles) {
+                                                            {
+                                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                    Text(
+                                                                        stringResource(if (currentRoute == Screen.History) Res.string.music_history else Res.string.music_local),
+                                                                        style = MaterialTheme.typography.titleLarge,
+                                                                        modifier = Modifier.weight(1f),
+                                                                    )
+                                                                    if (currentRoute == Screen.History) {
+                                                                        BuiltinPlaylistMenuButton(BuiltinPlaylist.HISTORY, koinInject<MusicDatabase>())
+                                                                    }
+                                                                }
+                                                            }
                                                         } else null,
                                                         chips = homeUiState.chips,
                                                         selectedChip = homeUiState.selectedChip,
@@ -2856,7 +2880,7 @@ fun getEntryProvider(
         }
         entry<Screen.History>(metadata = navTabMetadata) {
             val useDesktopUi = LocalUseDesktopUi.current
-            HistoryScreen(onNavigateBack = if (useDesktopUi) ({ navigator.goBack() }) else null)
+            HistoryScreen(onInsights = { navigator.navigate(Screen.Statistics) }, onNavigateBack = if (useDesktopUi) ({ navigator.goBack() }) else null)
         }
 
         entry<Screen.LocalFiles>(metadata = navTabMetadata) {
@@ -2965,7 +2989,7 @@ fun getEntryProvider(
             val collectionType = builtin?.collectionType
             when {
                 builtin == BuiltinPlaylist.HISTORY -> {
-                    HistoryScreen(onNavigateBack = { navigator.goBack() })
+                    HistoryScreen(onInsights = { navigator.navigate(Screen.Statistics) }, onNavigateBack = { navigator.goBack() })
                 }
 
                 collectionType != null -> {

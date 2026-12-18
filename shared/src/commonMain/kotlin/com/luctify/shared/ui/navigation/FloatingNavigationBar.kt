@@ -289,7 +289,7 @@ private fun previewNavItems(): List<AdaptiveNavigationItem<String>> =
         AdaptiveNavigationItem("home", "Home", LuctifyIcons.Outlined.Home, LuctifyIcons.Filled.Home),
         AdaptiveNavigationItem("history", "History", LuctifyIcons.Outlined.History, LuctifyIcons.Filled.History),
         AdaptiveNavigationItem("library", "Library", LuctifyIcons.Outlined.LibraryMusic, LuctifyIcons.Filled.LibraryMusic),
-        AdaptiveNavigationItem("local", "Local", LuctifyIcons.Outlined.Storage, LuctifyIcons.Outlined.Storage),
+        AdaptiveNavigationItem("local", "Local", LuctifyIcons.Rounded.Storage, LuctifyIcons.Rounded.Storage),
         AdaptiveNavigationItem("search", "Search", LuctifyIcons.Outlined.Search, LuctifyIcons.Filled.Search),
     )
 

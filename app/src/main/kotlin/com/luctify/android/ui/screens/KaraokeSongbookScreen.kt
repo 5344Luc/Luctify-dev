@@ -196,7 +196,7 @@ internal fun KaraokeSongbook(
             val columns = if (singer.songbookGrid) (maxWidth.value / 160).toInt().coerceIn(1, 5) else 1
             val draggable = !singer.songbookGrid && singer.collectionSort == CollectionSort.CUSTOM && search.isBlank() && selectedCollections.isEmpty()
             LazyColumn(Modifier.widthIn(max = 1192.dp).fillMaxSize(), state = dashboardState,
-                verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
+                verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = LocalKaraokeTop.current, bottom = LocalKaraokeBottom.current + 14.dp)) {
                 item("search") { BookSearchField(search, "Search your songbook") { search = it } }
                 if (search.isBlank()) item("shortcuts") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -29,6 +29,12 @@ import com.luctify.shared.ui.components.images.AsyncImage
 import com.luctify.shared.ui.icons.LuctifyIcons
 import com.luctify.shared.ui.utils.artistArtworkShape
 import kotlinx.coroutines.CancellationException
+import com.luctify.shared.generated.resources.Res
+import com.luctify.shared.generated.resources.artist_more
+import com.luctify.shared.generated.resources.artist_retry_more
+import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -46,20 +52,28 @@ internal fun LibraryArtistPicker(database: MusicDatabase, followed: Set<String>,
     val added = remember { mutableStateMapOf<String, Boolean>() }
     var followError by remember { mutableStateOf<String?>(null) }
     val term = query.trim()
+    var continuation by remember(term) { mutableStateOf<String?>(null) }
+    var moreRequest by remember(term) { mutableIntStateOf(0) }
+    var loadingMore by remember(term) { mutableStateOf(false) }
+    var moreFailed by remember(term) { mutableStateOf(false) }
+    val expandedArtists = remember(term) { mutableStateMapOf<String, Boolean>() }
+    val consumed = remember(term) { mutableSetOf<String>() }
     LaunchedEffect(term, retry) {
         loading = true
         failed = false
         results = emptyList()
         try {
             val artists = if (term.isEmpty()) {
-                suggestions ?: fetchDynamicStarterArtists().map {
+                suggestions ?: fetchDynamicStarterArtists(forLibrary = true).map {
                     ArtistItem(it.id, it.name, it.thumbnailUrl)
                 }.also { if (it.isNotEmpty()) suggestions = it }
             } else {
                 delay(300)
                 repository.searchFiltered(term, SearchFilter.ARTIST, recordSearchHistory = false)
+                    .also { continuation = it.continuation?.takeIf(String::isNotBlank) }
                     .items.filterIsInstance<ArtistItem>()
             }
+            currentCoroutineContext().ensureActive()
             results = artists.filter { it.id.isNotBlank() && !BlockedContent.isArtistBlocked(it.id) }.distinctBy { it.id }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -67,6 +81,46 @@ internal fun LibraryArtistPicker(database: MusicDatabase, followed: Set<String>,
             failed = true
         }
         loading = false
+    }
+
+    // Expand the discovery graph on demand. Search pages use the provider's own cursor.
+    LaunchedEffect(term, moreRequest) {
+        if (moreRequest == 0) return@LaunchedEffect
+        loadingMore = true
+        moreFailed = false
+        try {
+            val seen = results.mapTo(mutableSetOf()) { it.id }
+            fun eligible(item: ArtistItem) = item.id.isNotBlank() && item.title.isNotBlank() &&
+                !BlockedContent.isArtistBlocked(item.id) && seen.add(item.id)
+            if (term.isBlank()) {
+                val seeds = (added.keys + followed + results.map { it.id }).distinct()
+                    .filterNot { it in expandedArtists || BlockedContent.isArtistBlocked(it) }
+                for (id in seeds.take(4)) {
+                    val page = repository.getArtist(id).sections.values.flatten().filterIsInstance<ArtistItem>()
+                    currentCoroutineContext().ensureActive()
+                    expandedArtists[id] = true
+                    val additions = page.filter(::eligible)
+                    if (additions.isNotEmpty()) {
+                        results = results + additions
+                        suggestions = results
+                        break
+                    }
+                }
+            } else {
+                val cursor = continuation ?: return@LaunchedEffect
+                val page = repository.searchFiltered(term, SearchFilter.ARTIST, continuation = cursor, allowOfflineFallback = false)
+                currentCoroutineContext().ensureActive()
+                consumed.add(cursor)
+                continuation = page.continuation?.takeIf { it.isNotBlank() && it !in consumed }
+                results = results + page.items.filterIsInstance<ArtistItem>().filter(::eligible)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            moreFailed = true
+        } finally {
+            loadingMore = false
+        }
     }
 
     fun follow(artist: ArtistItem) {
@@ -146,6 +200,13 @@ internal fun LibraryArtistPicker(database: MusicDatabase, followed: Set<String>,
                                 Text(artist.title, Modifier.padding(top = 6.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall,
                                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
+                        }
+                    }
+                    val hasMore = if (term.isEmpty()) results.any { it.id !in expandedArtists } else continuation != null
+                    if (hasMore) item(span = { GridItemSpan(maxLineSpan) }) {
+                        if (loadingMore) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else TextButton(onClick = { moreRequest++ }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(if (moreFailed) Res.string.artist_retry_more else Res.string.artist_more))
                         }
                     }
                 }

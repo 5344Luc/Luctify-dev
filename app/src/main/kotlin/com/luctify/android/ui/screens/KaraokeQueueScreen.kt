@@ -191,7 +191,7 @@ internal fun KaraokeQueueScreen(
             if (twoPanes) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     LazyColumn(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 12.dp)) {
+                        contentPadding = PaddingValues(top = LocalKaraokeTop.current, bottom = LocalKaraokeBottom.current + 12.dp)) {
                         if (hasPlayback) item { NowSingingHeroCard(playback) }
                         if (showReminder) item { PersonalTurnReminder(singer, singerId, defaultPhoto, playback, entries, onReminder, onAdd) }
                         if (entries.isNotEmpty()) item {
@@ -200,10 +200,10 @@ internal fun KaraokeQueueScreen(
                         }
                     }
                     LazyColumn(Modifier.weight(0.58f).fillMaxHeight(), state = listState,
-                        contentPadding = PaddingValues(bottom = 16.dp), content = queueContent)
+                        contentPadding = PaddingValues(top = LocalKaraokeTop.current, bottom = LocalKaraokeBottom.current + 16.dp), content = queueContent)
                 }
             } else {
-                LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+                LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(top = LocalKaraokeTop.current, bottom = LocalKaraokeBottom.current + 16.dp)) {
                     if (hasPlayback) item("hero") {
                         Box(Modifier.padding(top = 8.dp, bottom = 10.dp)) { NowSingingHeroCard(playback) }
                     }

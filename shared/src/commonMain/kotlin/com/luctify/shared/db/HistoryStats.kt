@@ -912,16 +912,18 @@ suspend fun MusicDatabase.visibleHistoryPage(
     direction: SortDirection,
     catalogArtistIds: Boolean = false,
     preserveUnicodeOrder: Boolean = false,
+    sinceMs: Long? = null,
 ): List<StoredHistoryRow> =
-    visibleHistoryRows(limit, null, null, null, catalogArtistIds, query, sortMode, direction, offset, preserveUnicodeOrder)
+    visibleHistoryRows(limit, sinceMs, null, null, catalogArtistIds, query, sortMode, direction, offset, preserveUnicodeOrder)
 
 suspend fun MusicDatabase.visibleHistoryIds(
     query: String,
     catalogArtistIds: Boolean = false,
     preserveUnicodeOrder: Boolean = false,
+    sinceMs: Long? = null,
 ): Set<Long> =
     withContext(Dispatchers.Default) {
-        withHistoryStatExclusions {
+        withHistoryStatExclusions(sinceMs ?: Long.MIN_VALUE) {
             val accountKey = visibleHistoryAccountKey()
             val context = currentCoroutineContext()
             if (preserveUnicodeOrder && query.isNotBlank()) {
@@ -931,10 +933,10 @@ suspend fun MusicDatabase.visibleHistoryIds(
                             "SELECT e.id, $HISTORY_TITLE AS title, COALESCE($HISTORY_ARTISTS, '') AS artists, " +
                                 "$HISTORY_ALBUM AS album, " +
                                 "e.timestamp AS playedAt, CASE WHEN e.playTimeKnown THEN e.playTime ELSE NULL END AS playTimeMs, e.remoteOrder",
-                            Long.MIN_VALUE,
+                            sinceMs ?: Long.MIN_VALUE,
                             Long.MAX_VALUE,
                             catalogArtistIds,
-                            latestHistorySongFilter(null, null),
+                            latestHistorySongFilter(sinceMs, null),
                             suffixArgs = listOf(accountKey, accountKey),
                         ),
                     ).filterAndSortHistory(
@@ -953,10 +955,10 @@ suspend fun MusicDatabase.visibleHistoryIds(
                 .historyIds(
                     historyStatsQuery(
                         "SELECT e.id",
-                        Long.MIN_VALUE,
+                        sinceMs ?: Long.MIN_VALUE,
                         Long.MAX_VALUE,
                         catalogArtistIds,
-                        "${latestHistorySongFilter(null, null)} ${search.first}",
+                        "${latestHistorySongFilter(sinceMs, null)} ${search.first}",
                         suffixArgs = listOf(accountKey, accountKey) + search.second,
                     ),
                 ).toSet()

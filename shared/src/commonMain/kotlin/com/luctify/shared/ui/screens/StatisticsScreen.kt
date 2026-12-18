@@ -14,6 +14,7 @@
 
 package com.luctify.shared.ui.screens
 
+import com.luctify.shared.generated.resources.music_insights
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -120,11 +121,15 @@ import com.luctify.shared.generated.resources.n_week
 import com.luctify.shared.generated.resources.n_year
 import com.luctify.shared.generated.resources.play
 import com.luctify.shared.generated.resources.refreshing
+import com.luctify.shared.generated.resources.music_top_songs
+import com.luctify.shared.generated.resources.statistics_top_artists
+import com.luctify.shared.generated.resources.statistics_top_albums
 import com.luctify.shared.generated.resources.see_all
 import com.luctify.shared.generated.resources.share
 import com.luctify.shared.generated.resources.shuffle
 import com.luctify.shared.generated.resources.statistics
-import com.luctify.shared.generated.resources.statistics_activity
+import com.luctify.shared.generated.resources.music_daily
+import com.luctify.shared.generated.resources.music_days
 import com.luctify.shared.generated.resources.statistics_calendar_mode
 import com.luctify.shared.generated.resources.statistics_choose_dates
 import com.luctify.shared.generated.resources.statistics_continuous_mode
@@ -261,15 +266,10 @@ fun StatisticsScreen(
         )
     }
     val listState = rememberLazyListState()
-    val tracksState = rememberLazyListState()
-    val albumsState = rememberLazyListState()
-    val artistsState = rememberLazyListState()
     val isLoading by rememberUpdatedState(state.isLoading)
     LaunchedEffect(state.period, state.mode, state.dateRange) {
         snapshotFlow { isLoading }.first { !it }
-        tracksState.requestScrollToItem(0)
-        albumsState.requestScrollToItem(0)
-        artistsState.requestScrollToItem(0)
+        listState.requestScrollToItem(0)
     }
     AnimatedContent(
         targetState = detail,
@@ -313,10 +313,19 @@ fun StatisticsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 onNavigateBack?.let { BackButton(it) }
-                                Spacer(Modifier.weight(1f))
-                                onOpenWrapped?.let { open ->
-                                    FilledTonalButton(onClick = open, shapes = ButtonDefaults.shapes()) {
-                                        Text(stringResource(Res.string.wrapped))
+                                Text(
+                                    stringResource(Res.string.music_insights),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f).semantics { heading() },
+                                )
+                                if (state.canExportStatistics()) {
+                                    IconButton(onClick = {
+                                        shareSnapshot = state.copy(
+                                            dateRange = state.dateRange ?: if (state.mode == StatisticsPeriodMode.CALENDAR) state.period.calendarRange() else null,
+                                        )
+                                    }) {
+                                        Icon(LuctifyIcons.Outlined.Share, stringResource(Res.string.share))
                                     }
                                 }
                             }
@@ -366,59 +375,21 @@ fun StatisticsScreen(
                                             .desktopArrowScroll(listState)
                                             .graphicsLayer { this.alpha = alpha },
                                     contentPadding = PaddingValues(bottom = 96.dp + bottomContentPadding),
-                                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    item {
-                                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text(
-                                                stringResource(Res.string.statistics),
-                                                style = MaterialTheme.typography.headlineLarge,
-                                                modifier = Modifier.semantics { heading() },
-                                            )
-                                            Text(
-                                                statisticsSummary(state),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Button(
-                                                onClick = { onPlayAll(true) },
-                                                enabled = !state.isLoading && state.errorMessage == null && state.tracks.isNotEmpty(),
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height(ButtonDefaults.MediumContainerHeight)
-                                                        .tvFocusHighlight(CircleShape),
-                                                shapes = ButtonDefaults.shapes(),
-                                            ) {
-                                                Icon(LuctifyIcons.Rounded.Shuffle, null)
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
-                                            }
-                                            HorizontalDivider(Modifier.padding(top = 8.dp))
-                                        }
-                                    }
                                     item { PeriodButtons(state, onPeriodSelected, onModeSelected, onDateRangeSelected) }
                                     if (state.isLoading && !state.hasLoaded) {
                                         item { LoadingScreen(Modifier.fillMaxWidth().height(160.dp)) }
                                     } else {
                                         item {
-                                            StatisticsCarousel(trackCount(state.tracks.size), state.tracks, tracksState, onItemClick, {
-                                                openDetail(StatisticsDetail.TRACKS)
-                                            }, onItemMenu)
+                                            MusicBanner(
+                                                title = if (hasMeasuredPlayTime(state.totalTimeMs)) statisticsDuration(state.totalTimeMs) else playCount(state.totalPlays),
+                                                subtitle = listOf(statisticsPeriodLabel(state), playCount(state.totalPlays), artistCount(state.artistCount)).joinToString(" \u00b7 "),
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                            )
                                         }
                                         item {
-                                            StatisticsCarousel(albumCount(state.albumCount), state.albums, albumsState, onItemClick, {
-                                                openDetail(StatisticsDetail.ALBUMS)
-                                            }, onItemMenu)
-                                        }
-                                        item {
-                                            StatisticsCarousel(artistCount(state.artistCount), state.artists, artistsState, onItemClick, {
-                                                openDetail(StatisticsDetail.ARTISTS)
-                                            }, onItemMenu, onArtistVisible, artistLookupGeneration)
-                                        }
-                                        item { StatisticsCard(stringResource(Res.string.statistics_overview)) { SummaryGrid(state) } }
-                                        item {
-                                            StatisticsCard(stringResource(Res.string.statistics_activity)) {
+                                            StatisticsCard(stringResource(Res.string.music_daily)) {
                                                 val range =
                                                     state.dateRange
                                                         ?: if (state.mode ==
@@ -431,6 +402,56 @@ fun StatisticsScreen(
                                                 ActivityHeatmap(state.dailyStats, state.period, range)
                                             }
                                         }
+                                        item {
+                                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(stringResource(Res.string.music_top_songs), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                                    IconButton(onClick = { onPlayAll(true) }, enabled = state.tracks.isNotEmpty() && !state.isLoading) {
+                                                        Icon(LuctifyIcons.Rounded.Shuffle, stringResource(Res.string.shuffle))
+                                                    }
+                                                    androidx.compose.material3.TextButton(onClick = { openDetail(StatisticsDetail.TRACKS) }) {
+                                                        Text(stringResource(Res.string.see_all))
+                                                        Icon(LuctifyIcons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                                                    }
+                                                }
+                                                if (state.tracks.isEmpty()) Text(stringResource(Res.string.statistics_no_data))
+                                                state.tracks.take(3).forEachIndexed { index, track ->
+                                                    Row(
+                                                        Modifier.fillMaxWidth().artworkMenuActions(onItemMenu?.let { { it(track) } })
+                                                            .combinedClickable(
+                                                                enabled = track.isClickable && !state.isLoading,
+                                                                onClick = { onItemClick(track) },
+                                                                onLongClick = onItemMenu?.let { { it(track) } },
+                                                            ).padding(vertical = 5.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                                                            Text((index + 1).toString(), style = MaterialTheme.typography.labelMedium)
+                                                        }
+                                                        AsyncImage(track.thumbnailUrl, Modifier.size(42.dp), shape = RoundedCornerShape(10.dp))
+                                                        Column(Modifier.weight(1f)) {
+                                                            Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                                                            Text(track.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                                        }
+                                                    }
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    FilledTonalButton(onClick = { openDetail(StatisticsDetail.ARTISTS) }, modifier = Modifier.weight(1f)) {
+                                                        Text(stringResource(Res.string.statistics_top_artists))
+                                                    }
+                                                    FilledTonalButton(onClick = { openDetail(StatisticsDetail.ALBUMS) }, modifier = Modifier.weight(1f)) {
+                                                        Text(stringResource(Res.string.statistics_top_albums))
+                                                    }
+                                                }
+                                                onOpenWrapped?.let { open ->
+                                                    FilledTonalButton(onClick = open, modifier = Modifier.fillMaxWidth()) {
+                                                        Text(stringResource(Res.string.wrapped))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        item { StatisticsCard(stringResource(Res.string.statistics_overview)) { SummaryGrid(state) } }
                                         item {
                                             StatisticsCard(
                                                 stringResource(Res.string.statistics_listening_habits),
@@ -446,41 +467,6 @@ fun StatisticsScreen(
                                     )
                                 }
                             }
-                        }
-                        val fabState = rememberScrollingFabState(listState)
-                        val shareLabel = stringResource(Res.string.share)
-                        AnimatedVisibility(
-                            visible = state.canExportStatistics(),
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomContentPadding + 16.dp),
-                        ) {
-                            ExtendedFloatingActionButton(
-                                modifier =
-                                    Modifier
-                                        .blockInput(!state.canExportStatistics())
-                                        .tvFocusHighlight(FloatingActionButtonDefaults.extendedFabShape),
-                                onClick = {
-                                    shareSnapshot =
-                                        state.copy(
-                                            dateRange =
-                                                state.dateRange
-                                                    ?: if (state.mode ==
-                                                        StatisticsPeriodMode.CALENDAR
-                                                    ) {
-                                                        state.period.calendarRange()
-                                                    } else {
-                                                        null
-                                                    },
-                                        )
-                                },
-                                expanded = fabState == ScrollingFabState.Expanded,
-                                icon = {
-                                    Icon(
-                                        LuctifyIcons.Outlined.Share,
-                                        shareLabel.takeUnless { fabState == ScrollingFabState.Expanded },
-                                    )
-                                },
-                                text = { Text(shareLabel) },
-                            )
                         }
                     }
                 }
@@ -529,9 +515,16 @@ private fun PeriodButtons(
                 .carouselScroll(scrollState)
                 .horizontalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        listOf(StatisticsPeriod.WEEK, StatisticsPeriod.MONTH, StatisticsPeriod.THREE_MONTHS, StatisticsPeriod.ALL, StatisticsPeriod.SIX_MONTHS, StatisticsPeriod.YEAR).forEach { period ->
+            ExpressiveFilterChip(
+                selected = state.dateRange == null && state.period == period,
+                onClick = { onSelected(period) },
+                label = { Text(periodLabel(period)) },
+            )
+        }
         Box {
             ExpressiveFilterChip(selected = false, onClick = { expanded = true }, label = {
                 Text(
@@ -583,38 +576,6 @@ private fun PeriodButtons(
                 })
             }
         }
-        val labels = StatisticsPeriod.entries.map { periodLabel(it) }
-        ButtonGroup(
-            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) {
-            StatisticsPeriod.entries.forEachIndexed { index, period ->
-                customItem(
-                    buttonGroupContent = {
-                        val interactions = remember { MutableInteractionSource() }
-                        val shapes =
-                            when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                StatisticsPeriod.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            }.withStaticCorners()
-                        ToggleButton(
-                            checked = state.dateRange == null && state.period == period,
-                            onCheckedChange = { onSelected(period) },
-                            interactionSource = interactions,
-                            shapes = shapes,
-                            modifier = Modifier.animateWidth(interactions).tvFocusHighlight(shapes.shape),
-                        ) {
-                            Text(labels[index], maxLines = 1, softWrap = false)
-                        }
-                    },
-                    menuContent = {
-                        DropdownMenuItem(text = { Text(labels[index]) }, onClick = { onSelected(period) })
-                    },
-                )
-            }
-        }
     }
 }
 
@@ -626,20 +587,15 @@ private fun StatisticsCard(
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             modifier =
                 Modifier
                     .semantics {
                         heading()
                     },
         )
-        Card(
-            shape = ComponentShapes.CardShape,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        ) {
-            Column(Modifier.padding(16.dp)) { content() }
-        }
+        content()
     }
 }
 
@@ -814,7 +770,7 @@ fun StatisticsDetailScreen(
 @Composable
 private fun periodLabel(period: StatisticsPeriod): String =
     when (period) {
-        StatisticsPeriod.WEEK -> pluralStringResource(Res.plurals.n_week, 1, 1)
+        StatisticsPeriod.WEEK -> stringResource(Res.string.music_days, 7)
         StatisticsPeriod.MONTH -> pluralStringResource(Res.plurals.n_month, 1, 1)
         StatisticsPeriod.THREE_MONTHS -> pluralStringResource(Res.plurals.n_month, 3, 3)
         StatisticsPeriod.SIX_MONTHS -> pluralStringResource(Res.plurals.n_month, 6, 6)
@@ -896,98 +852,3 @@ internal fun statisticsArtworkShape(
     } else {
         RoundedCornerShape(CarouselItemCornerRadius)
     }
-
-@Composable
-private fun StatisticsCarousel(
-    title: String,
-    items: List<StatisticsItem>,
-    carouselState: LazyListState,
-    onItemClick: (StatisticsItem) -> Unit,
-    onOpenDetail: () -> Unit,
-    onItemMenu: ((StatisticsItem) -> Unit)? = null,
-    onItemVisible: (suspend (StatisticsItem) -> Unit)? = null,
-    artistLookupGeneration: Int = 0,
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title,
-                modifier =
-                    Modifier.weight(1f).semantics {
-                        heading()
-                    },
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            FilledIconButton(onClick = onOpenDetail, shapes = IconButtonDefaults.shapes()) {
-                Icon(LuctifyIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.see_all))
-            }
-        }
-        if (items.isEmpty()) {
-            Text(
-                stringResource(Res.string.statistics_no_data),
-                Modifier.padding(horizontal = 16.dp).semantics {
-                    liveRegion =
-                        LiveRegionMode.Polite
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            val size = currentGridThumbnailHeight()
-            val titleHeight =
-                with(LocalDensity.current) {
-                    MaterialTheme.typography.titleSmall.lineHeight
-                        .toDp()
-                }
-            val subtitleHeight =
-                with(LocalDensity.current) {
-                    MaterialTheme.typography.bodySmall.lineHeight
-                        .toDp()
-                }
-            LazyRow(
-                state = carouselState,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(size + 6.dp + titleHeight + subtitleHeight)
-                        .semantics { role = Role.Carousel }
-                        .carouselScroll(carouselState),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
-            ) {
-                itemsIndexed(items.take(500), key = { _, item -> item.id }) { index, item ->
-                    LaunchedEffect(item.id, artistLookupGeneration) { onItemVisible?.invoke(item) }
-                    val shape = statisticsArtworkShape(item, index)
-                    Column(
-                        Modifier
-                            .width(size)
-                            .artworkMenuActions(onItemMenu?.let { { it(item) } })
-                            .combinedClickable(enabled = item.isClickable, role = Role.Button, onClick = {
-                                onItemClick(item)
-                            }, onLongClick = onItemMenu?.let { { it(item) } }),
-                    ) {
-                        Box(Modifier.size(size)) {
-                            AsyncImage(item.thumbnailUrl, Modifier.fillMaxSize(), shape = shape)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            item.rankedTitle,
-                            modifier = Modifier.height(titleHeight),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            item.subtitle,
-                            modifier = Modifier.height(subtitleHeight),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}

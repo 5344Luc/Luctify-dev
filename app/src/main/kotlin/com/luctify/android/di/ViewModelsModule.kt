@@ -45,6 +45,7 @@ val viewModelsModule =
         singleOf(::PlayHistoryRepository)
 
         viewModel { StatsViewModel(get<PlayHistoryRepository>()) }
+        viewModel { com.luctify.android.ui.screens.SingingStatsViewModel(com.luctify.android.playback.SingingLog.get(androidContext())) }
 
         viewModel { params ->
             AlbumViewModel(

@@ -231,12 +231,12 @@ internal fun KaraokeSing(
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
         val columns = maxWidth >= 690.dp
         val layout = Modifier.widthIn(max = 1160.dp).fillMaxSize()
-        Column(layout) {
+        Column(layout.padding(top = if (columns) LocalKaraokeTop.current else 0.dp)) {
             if (columns) {
                 KaraokeGenreChips(selected, selectGenre)
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                LazyColumn(Modifier.weight(if (columns) 1.15f else 1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+                LazyColumn(Modifier.weight(if (columns) 1.15f else 1f), contentPadding = PaddingValues(top = if (columns) 0.dp else LocalKaraokeTop.current, bottom = LocalKaraokeBottom.current + 12.dp)) {
                     if (!columns) {
                         item("categories") { KaraokeGenreChips(selected, selectGenre) }
                     }
@@ -275,7 +275,7 @@ internal fun KaraokeSing(
                     }
                 }
                 if (columns) {
-                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = if (columns) 0.dp else LocalKaraokeTop.current, bottom = LocalKaraokeBottom.current + 12.dp)) {
                         karaokePicks(picks, explanation, network.connected, browse, onFind, retryDiscovery, songRow)
                     }
                 }

@@ -85,6 +85,7 @@ fun HistoryFilterBar(
     onSortChange: (HistorySortMode) -> Unit,
     sortDirection: SortDirection,
     onSortDirectionChange: (SortDirection) -> Unit,
+    dateFilters: (@Composable () -> Unit)? = null,
     selectionActions: (@Composable () -> Unit)? = null,
     showSearch: Boolean = true,
     modifier: Modifier = Modifier,
@@ -166,8 +167,13 @@ fun HistoryFilterBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (dateFilters != null) Box(Modifier.weight(1f)) { dateFilters() }
                 Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
-                    SplitButtonLayout(
+                    if (dateFilters != null) {
+                        IconButton(onClick = { sortExpanded = true }) {
+                            Icon(LuctifyIcons.Outlined.Tune, text.sortOptions)
+                        }
+                    } else SplitButtonLayout(
                         leadingButton = {
                             SplitButtonDefaults.TonalLeadingButton(
                                 onClick = { sortExpanded = true },
@@ -255,7 +261,11 @@ fun HistoryFilterBar(
                         options = HistorySortMode.entries,
                         selectedOption = sort,
                         optionLabel = { text.sortLabels.getValue(it) },
-                        onOptionSelected = { option -> onSortChange(option) },
+                        onOptionSelected = { option ->
+                            if (option == sort && dateFilters != null) {
+                                onSortDirectionChange(if (sortDirection == SortDirection.ASCENDING) SortDirection.DESCENDING else SortDirection.ASCENDING)
+                            } else onSortChange(option)
+                        },
                     )
                 }
                 selectionActions?.invoke()

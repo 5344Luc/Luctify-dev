@@ -637,6 +637,7 @@ class ExoPlaybackPlayer(
     private var recoveryReportingFloor: RecoveryReportingFloor? = null
 
     private var minimumPositionMs = 0L
+    private val singingTracker by lazy { SingingTracker(context) }
     private var currentSongValue: SongItem? = null
     private var activeAudioSource: SeekableMediaSource? = null
     private var activeVideoSourcePrepared = false
@@ -762,6 +763,7 @@ class ExoPlaybackPlayer(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (source !== exo || controllerClock != null) return
                 _isPlaying.value = isPlaying
+                singingTracker.sample(currentSongValue, exo.currentPosition, exo.duration, isPlaying, exo.playbackParameters.speed)
                 sabrPlaybackCache.setPlaying(isPlaying)
                 recordPlaybackState("Android audio rendering changed.")
                 val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
@@ -800,6 +802,10 @@ class ExoPlaybackPlayer(
                 reason: Int,
             ) {
                 if (source !== exo || controllerClock != null) return
+                singingTracker.sample(currentSongValue, oldPosition.positionMs, exo.duration, false, exo.playbackParameters.speed)
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    singingTracker.sample(currentSongValue, newPosition.positionMs, exo.duration, exo.isPlaying, exo.playbackParameters.speed)
+                }
                 PlaybackEventLog.info(
                     PlaybackEventKind.PLAYER,
                     "Android native position discontinuity.",
@@ -2511,6 +2517,7 @@ class ExoPlaybackPlayer(
         sabrPlaybackCache.start(effectiveSong.id, resource, activeAudioSource, candidate.isPlaying, newPlayback = true)
         onPreloadedPlaybackCommitted?.invoke(effectiveSong, resource)
         currentSongValue = effectiveSong
+        singingTracker.sample(effectiveSong, candidate.currentPosition, candidate.duration, candidate.isPlaying, candidate.playbackParameters.speed)
         _currentSong.value = effectiveSong
         _loadError.value = null
         PlaybackEventLog.info(
@@ -3123,6 +3130,7 @@ class ExoPlaybackPlayer(
                     newPlayback = queueTrackChangePending || currentSongValue?.id != committedSong.id,
                 )
                 currentSongValue = committedSong
+                singingTracker.sample(committedSong, candidate.currentPosition, candidate.duration, candidate.isPlaying, candidate.playbackParameters.speed)
                 _currentSong.value = committedSong
                 _currentPlaybackResource.value = preparedResource
                 _loadError.value = null
@@ -3282,6 +3290,7 @@ class ExoPlaybackPlayer(
         if (controllerClock != null) return
         val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
         val position = if (isLive) getLiveSessionPositionMs() else getRealtimePositionMs()
+        singingTracker.sample(currentSongValue, exo.currentPosition, exo.duration, exo.isPlaying && !isLive, exo.playbackParameters.speed)
         val progressPosition = playbackProgressPositionMs(isLive, exo.currentPosition, position)
         _currentPosition.value = position
         _bufferedPosition.value = if (isLive) position else exo.bufferedPosition.coerceAtLeast(0L)
@@ -3416,6 +3425,7 @@ class ExoPlaybackPlayer(
         val completedInstance = currentInstance
         val completedReporter = playbackReporter
         lastEofInstance = completedInstance
+        singingTracker.sample(currentSongValue, positionMs, exo.duration, false, exo.playbackParameters.speed)
         startPreloadedNextAtEof?.invoke(completedInstance)
         completedReporter.onPlaybackEnded(completedInstance, positionMs)
         onEOFPlaybackInstanceState.tryEmit(completedInstance)

@@ -115,6 +115,33 @@ internal fun ActivityHeatmap(
     val buckets = remember(days) { listeningCountBuckets(days.maxOf { it.count }) }
     var selectedDate by remember(today, dailyStats, firstDate) { mutableStateOf(today) }
     val selectedDay = days.first { it.date == selectedDate }
+    // A rolling week can include partial days at both ends. Keep every measured play.
+    if (days.size in 1..8) {
+        val peak = days.maxOf { it.count }.coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                days.forEach { day ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { selectedDate = day.date },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val color = if (day.date == selectedDate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
+                        Box(Modifier.height(92.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                            if (day.count > 0) {
+                                Box(
+                                    Modifier.fillMaxWidth().fillMaxHeight((day.count.toFloat() / peak).coerceAtLeast(.04f))
+                                        .background(color, RoundedCornerShape(8.dp)),
+                                )
+                            }
+                        }
+                        Text(formatter.weekday(day.date), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
+            }
+            ChartDetail(formatter.date(selectedDate), selectedDay.count, formatter)
+        }
+        return
+    }
     val scroll = rememberScrollState()
     val labelHeight =
         with(LocalDensity.current) {

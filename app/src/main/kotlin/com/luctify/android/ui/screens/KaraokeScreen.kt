@@ -132,6 +132,9 @@ internal val karaokeTitle = Regex("""\b(karaoke|videoke|minus[ -]+one|sing[ -]+a
 @Composable
 internal fun KaraokeMode(
     activeTab: KaraokeTab,
+    statsOpen: Boolean,
+    closeStats: () -> Unit,
+    privacy: () -> Unit,
     onSelectTab: (KaraokeTab) -> Unit,
     layout: com.luctify.shared.ui.navigation.AdaptiveLayout,
     floatingNavigation: Boolean,
@@ -176,8 +179,8 @@ internal fun KaraokeMode(
     val loadingVideo = !guest && (playbackLoading || reconnecting || (playbackRequested && playbackResource == null))
     val connected = connection?.isConnected?.collectAsStateWithLifecycle()?.value == true
     val currentSong = connection?.currentSong?.collectAsStateWithLifecycle()?.value?.takeIf { it.karaokeTurn != null }
-    LaunchedEffect(activeTab, guest, currentSong?.id, connected) {
-        if ((activeTab == KaraokeTab.QUEUE || activeTab == KaraokeTab.SONGBOOK) && !guest && currentSong != null && !connected) {
+    LaunchedEffect(activeTab, guest, currentSong?.id, connected, statsOpen) {
+        if ((statsOpen || (activeTab == KaraokeTab.QUEUE || activeTab == KaraokeTab.SONGBOOK) && currentSong != null) && !guest && !connected) {
             // The cold-start player preview has a song and position, but only the service publishes queue entry keys.
             connection?.ensureConnected()
         }
@@ -438,6 +441,7 @@ internal fun KaraokeMode(
         }
     }
 
+    val singingResources = androidx.compose.ui.platform.LocalResources.current
     fun queueBookSongs(requested: List<SongItem>, skipDuplicates: Boolean) {
         val existing = if (guest) room?.queue.orEmpty().mapTo(mutableSetOf()) { it.id }
             else connection?.queueState?.value?.karaokeUpcoming(startedTurnId).orEmpty().mapTo(mutableSetOf()) { it.song.id }
@@ -459,7 +463,8 @@ internal fun KaraokeMode(
                     ?: connection.queueState.value
                 val count = countAccepted(state)
                 val skipped = requested.size - count
-                snackbar.showSnackbar("${queueSongCount(count)} added to queue${if (skipped > 0) " · $skipped skipped" else ""}.")
+                if (statsOpen) snackbar.showSnackbar(singingResources.getString(R.string.ss_queued, count))
+                else snackbar.showSnackbar("${queueSongCount(count)} added to queue${if (skipped > 0) " · $skipped skipped" else ""}.")
             }
         }
     }
@@ -695,16 +700,36 @@ internal fun KaraokeMode(
         KaraokeTurnReminderEffect(singer, queueSingerId, queueSong, displayedUpcoming.firstOrNull(), snackbar) { turnId ->
             updateBooks(books.updateSinger(singer.id) { it.copy(remindedTurns = (it.remindedTurns + turnId).takeLast(64)) })
         }
-        KaraokeScaffold(
+        if (statsOpen) {
+            SingingStatsScreen(
+                singer = singer,
+                onBack = closeStats,
+                privacy = privacy,
+                find = { closeStats(); onSelectTab(KaraokeTab.SEARCH) },
+                dock = dock,
+                snackbar = snackbar,
+                onSong = { queueSearchSingerId = singer.id; searchSongActions = it },
+                canQueue = guest || connected,
+                downloaded = videoIds,
+                enqueue = ::requestBookQueue,
+                save = { collection, name, songs ->
+                    if (collection != null) addBookSongs(collection, songs)
+                    else {
+                        val now = System.currentTimeMillis()
+                        saveBookCollection(KaraokeCollection(UUID.randomUUID().toString(), name, songs.map { it.asSongbookVersion() }, createdAt = now, updatedAt = now))
+                    }
+                },
+                modifier = modifier,
+            )
+        } else KaraokeScaffold(
             tab = activeTab,
             onSelectTab = onSelectTab,
             layout = layout,
             floatingNavigation = floatingNavigation,
             queueCount = displayedUpcoming.size,
             dock = dock,
-            modifier = modifier,
-        ) {
-            Column(Modifier.fillMaxSize()) {
+            overlayContent = activeTab != KaraokeTab.SONGBOOK || selectedShelf == null,
+            header = {
                 KaraokeTopAppBar(
                     singer, avatar, singerMenuExpanded = showSingers,
                     onSwitch = { showSingers = !showSingers },
@@ -739,6 +764,10 @@ internal fun KaraokeMode(
                         },
                     )
                 }
+            },
+            modifier = modifier,
+        ) {
+            Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (activeTab) {
                         KaraokeTab.SING -> {
@@ -825,12 +854,12 @@ internal fun KaraokeMode(
                                 ))
                         }
                     }
-                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp))
+                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalKaraokeBottom.current).padding(horizontal = 12.dp))
                 }
             }
         }
 
-        if (activeTab == KaraokeTab.SEARCH) searchSongActions?.let { song ->
+        if (statsOpen || activeTab == KaraokeTab.SEARCH) searchSongActions?.let { song ->
             val performer = books.singers.firstOrNull { it.id == queueSearchSingerId } ?: singer
             BookSongActionsSheet(song, song.id in videoIds, singer.favorites.any { it.id == song.id }, guest,
                 dismiss = { searchSongActions = null },

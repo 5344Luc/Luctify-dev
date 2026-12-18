@@ -62,6 +62,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
@@ -146,7 +147,7 @@ fun ProfileDrawerSheet(
     onPersonalize: () -> Unit,
     onAbout: () -> Unit,
     onQueue: () -> Unit,
-    onBook: () -> Unit,
+    onSingingStats: () -> Unit,
     drawerOpen: Boolean,
     onClose: () -> Unit,
     onNavigateToLogin: () -> Unit,
@@ -268,7 +269,7 @@ fun ProfileDrawerSheet(
             onPersonalize = { onClose(); onPersonalize() },
             onAbout = { onClose(); onAbout() },
             onQueue = { onClose(); onQueue() },
-            onBook = { onClose(); onBook() },
+            onSingingStats = { onClose(); onSingingStats() },
             onFooterClick = copyDiagnostics,
             drawerOpen = drawerOpen,
             cloudSyncState = cloudState,
@@ -482,7 +483,7 @@ internal fun ProfileDrawerContent(
     onPersonalize: () -> Unit = {},
     onAbout: () -> Unit = {},
     onQueue: () -> Unit = {},
-    onBook: () -> Unit = {},
+    onSingingStats: () -> Unit = {},
     drawerOpen: Boolean = false,
     cloudSyncState: CloudSyncState = CloudSyncState(),
     onCloudSignInDiscord: () -> Unit = {},
@@ -602,9 +603,9 @@ internal fun ProfileDrawerContent(
             if (prefs.drawerActivity) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     DrawerHeading(stringResource(Res.string.drawer_your))
-                    DrawerPair(minWidth = if (isKaraokeMode) 238 else 0, gap = 10) { cardModifier ->
+                    DrawerPair(minWidth = 0, gap = 10) { cardModifier ->
                         val actions = if (isKaraokeMode) listOf(
-                            Triple(icons.MenuBook, Res.string.drawer_book, onBook),
+                            Triple(androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.luctify.android.R.drawable.singing_graphic_eq), Res.string.singing_stats, onSingingStats),
                             Triple(LuctifyIcons.AutoMirrored.Outlined.QueueMusic, Res.string.drawer_queue, onQueue),
                         ) else listOfNotNull(
                             Triple(icons.BarChart, Res.string.drawer_insights, onStatisticsClick),
@@ -614,8 +615,7 @@ internal fun ProfileDrawerContent(
                         (if (reverse) actions.reversed() else actions).forEachIndexed { i, (icon, label, action) ->
                             Surface(onClick = { open(action) }, modifier = cardModifier,
                                 shape = group, color = if (i == 0) c.primaryContainer else c.tertiaryContainer) {
-                                if (!isKaraokeMode) {
-                                    Row(
+                                Row(
                                         Modifier.heightIn(min = if (compact) 58.dp else 70.dp)
                                             .drawerWaves(if (i == 0) c.primary else c.tertiary)
                                             .padding(12.dp),
@@ -629,12 +629,6 @@ internal fun ProfileDrawerContent(
                                             fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
                                         )
                                     }
-                                } else Column(Modifier.heightIn(min = if (compact) 84.dp else 106.dp)
-                                    .drawerWaves(if (i == 0) c.primary else c.tertiary).padding(14.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween) {
-                                    Icon(icon, null, Modifier.size(28.dp))
-                                    Text(stringResource(label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                }
                             }
                         }
                     }

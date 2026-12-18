@@ -285,7 +285,7 @@ android {
         applicationId = "com.luctify.music"
         minSdk = 24
         targetSdk = 37
-        versionCode = 4030006
+        versionCode = 4030007
         versionName = appVersion
         for (name in listOf("SUPABASE_URL", "SUPABASE_KEY")) {
             buildConfigField("String", name, "\"${cloudSetting(name)}\"")

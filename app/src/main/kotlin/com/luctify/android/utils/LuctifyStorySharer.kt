@@ -133,7 +133,7 @@ object LuctifyStorySharer {
         }
     }
 
-    private fun launchStoryIntent(
+    internal fun launchStoryIntent(
         context: Context,
         imageUri: Uri,
         title: String,

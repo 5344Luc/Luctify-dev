@@ -81,6 +81,7 @@ import com.luctify.shared.generated.resources.delete
 import com.luctify.shared.generated.resources.delete_selected_count
 import com.luctify.shared.generated.resources.edit
 import com.luctify.shared.generated.resources.history
+import com.luctify.shared.generated.resources.music_history
 import com.luctify.shared.generated.resources.history_also_delete_from_youtube
 import com.luctify.shared.generated.resources.history_days_ago
 import com.luctify.shared.generated.resources.history_delete_item_title
@@ -179,6 +180,10 @@ fun HistoryContent(
     onSongMenu: ((HistoryEntryUi) -> Unit)? = null,
     showInlineEntryMenu: Boolean = true,
     onLoadMore: (() -> Unit)? = null,
+    overview: (@Composable () -> Unit)? = null,
+    clockLabel: ((Long) -> String)? = null,
+    dateFilters: (@Composable () -> Unit)? = null,
+    dateFiltered: Boolean = false,
     headerActions: @Composable () -> Unit = {},
     selectedHasRemoteEntries: Boolean = entries.any { it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank() },
 ) {
@@ -190,7 +195,7 @@ fun HistoryContent(
     var bulkDeletionRequested by remember { mutableStateOf(false) }
     var nowMs by remember { mutableStateOf(currentTimeMillis()) }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
-    val showFullScreenState = entries.isEmpty() && query.isEmpty()
+    val showFullScreenState = entries.isEmpty() && query.isEmpty() && !dateFiltered
 
     LaunchedEffect(bulkDeletionRequested, isDeleting, selectedIds, error) {
         if (bulkDeletionRequested && !isDeleting) {
@@ -268,7 +273,7 @@ fun HistoryContent(
                     )
                 }
                 Text(
-                    stringResource(Res.string.history),
+                    stringResource(if (overview == null) Res.string.history else Res.string.music_history),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
@@ -323,6 +328,10 @@ fun HistoryContent(
                                     bottom = contentPadding.calculateBottomPadding() + MdSpacing.sm,
                                 ),
                         ) {
+                            if (overview != null && !isSelectMode) item(key = "history_overview") {
+                                overview()
+                                Spacer(Modifier.height(10.dp))
+                            }
                             item(key = "history_controls") {
                                 HistoryFilterBar(
                                     text =
@@ -344,6 +353,7 @@ fun HistoryContent(
                                         ),
                                     query = query,
                                     onQueryChange = onQueryChange,
+                                    dateFilters = dateFilters,
                                     sort = sortMode,
                                     sortDirection = sortDirection,
                                     onSortDirectionChange = onSortDirectionChange,
@@ -366,9 +376,9 @@ fun HistoryContent(
                                     item(key = "header_$header") {
                                         Text(
                                             header,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.padding(top = MdSpacing.sm, bottom = MdSpacing.xxs),
                                         )
                                     }
@@ -390,7 +400,7 @@ fun HistoryContent(
                                             historyEntryTimeText(
                                                 entry = entry,
                                                 sortMode = sortMode,
-                                                formatRelativeTime = { historyRelativeTime(entry.playedAt, nowMs) },
+                                                formatRelativeTime = { clockLabel?.invoke(entry.playedAt) ?: historyRelativeTime(entry.playedAt, nowMs) },
                                             ),
                                         isSelected = entry.id in selectedIds,
                                         isSelectMode = isSelectMode,

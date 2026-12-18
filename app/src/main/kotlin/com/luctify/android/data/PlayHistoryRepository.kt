@@ -126,8 +126,9 @@ class PlayHistoryRepository(
         query: String,
         sortMode: HistorySortMode,
         direction: SortDirection,
+        sinceMs: Long? = null,
     ): List<HistoryEntry> =
-        database.visibleHistoryPage(limit, offset, query, sortMode, direction, catalogArtistIds = true).map {
+        database.visibleHistoryPage(limit, offset, query, sortMode, direction, catalogArtistIds = true, sinceMs = sinceMs).map {
             HistoryEntry(
                 it.id,
                 it.songId,
@@ -145,7 +146,8 @@ class PlayHistoryRepository(
             )
         }
 
-    suspend fun getHistoryIds(query: String): Set<Long> = database.visibleHistoryIds(query, catalogArtistIds = true)
+    suspend fun getHistoryIds(query: String, sinceMs: Long? = null): Set<Long> =
+        database.visibleHistoryIds(query, catalogArtistIds = true, sinceMs = sinceMs)
 
     suspend fun getStatisticsSongs(groups: List<HistoryStatGroup>): List<SongItem> = database.statisticsSongs(groups)
 

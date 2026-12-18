@@ -58,7 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -170,7 +170,7 @@ fun SearchScreen(
     val artistLinkText = stringResource(Res.string.artist_link)
     val playlistLinkText = stringResource(Res.string.playlist_link)
 
-    val searchUiState by searchViewModel.shared.uiState.collectAsState()
+    val searchUiState by searchViewModel.shared.uiState.collectAsStateWithLifecycle()
     val query = searchUiState.query
     val isQuerySubmitted = searchUiState.isQuerySubmitted
     var isResultsPage by rememberSaveable { mutableStateOf(isQuerySubmitted) }
@@ -183,8 +183,8 @@ fun SearchScreen(
     }
 
     val playerConnection = LocalPlayerConnection.current
-    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
-    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
+    val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
     val itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { item, content ->
         if (item is SongItem) {
             SwipeGestureHandler(
@@ -395,7 +395,7 @@ fun SearchScreen(
     LaunchedEffect(isQuerySubmitted, initialQuery, isTv, isPlayerExpanded) {
         if (isTv || isPlayerExpanded) {
             keyboardController?.hide()
-        } else if (!isQuerySubmitted && initialQuery.isNullOrBlank()) {
+        } else if (!isQuerySubmitted && initialQuery.isNullOrBlank() && !Settings.shared.showIdentifyBanner && !Settings.shared.showMusicMoods && !Settings.shared.showMusicGenres) {
             if (!searchViewModel.hasRequestedInitialFocus && query.isEmpty()) {
                 searchViewModel.hasRequestedInitialFocus = true
                 focusRequester.requestFocus()
@@ -464,6 +464,7 @@ fun SearchScreen(
                                 )
                             },
                         text = searchScreenText(),
+                        onIdentify = { navigator.navigate(Screen.Recognition) },
                         onQueryChange = searchViewModel.shared::onQueryChange,
                         onSearch = submitSearch,
                         onBack = returnToMainSearch,
@@ -582,7 +583,7 @@ fun SearchScreen(
             }
 
             AnimatedVisibility(
-                visible = !isQuerySubmitted && (isTv || showFloatingAction) && !isImeVisible,
+                visible = !isQuerySubmitted && (isTv || (showFloatingAction && (!Settings.shared.showIdentifyBanner || query.isNotBlank()))) && !isImeVisible,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =

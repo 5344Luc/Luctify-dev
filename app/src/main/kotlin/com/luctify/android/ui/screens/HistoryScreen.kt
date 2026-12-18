@@ -12,10 +12,25 @@
 
 package com.luctify.android.ui.screens
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.produceState
+import com.luctify.shared.db.HistoryTotals
+import com.luctify.shared.db.historyStatisticsSnapshot
+import com.luctify.shared.generated.resources.*
+import com.luctify.shared.ui.screens.MusicBanner
+import com.luctify.shared.ui.screens.statisticsPlayCountDuration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +67,7 @@ import org.koin.compose.koinInject
 @Composable
 fun HistoryScreen(
     onNavigateBack: (() -> Unit)? = null,
+    onInsights: (() -> Unit)? = null,
     viewModel: HistoryViewModel = koinViewModel(),
 ) {
     LaunchedEffect(
@@ -61,7 +77,7 @@ fun HistoryScreen(
         Settings.shared.ytmSync,
         Settings.shared.pauseListenHistory,
     ) { viewModel.loadHistory() }
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current ?: return
     var menuEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var editEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
@@ -69,7 +85,64 @@ fun HistoryScreen(
     val entries = uiState.uiEntries
     val displayedEntries = uiState.uiDisplayedEntries
 
+    val database = koinInject<MusicDatabase>()
+    val showSummary = Settings.shared.showHistorySummary
+    val totals by produceState<HistoryTotals?>(null, database, entries.firstOrNull()?.id, uiState.isDeleting, showSummary) {
+        if (!showSummary || uiState.isDeleting) return@produceState
+        kotlinx.coroutines.delay(250)
+        val end = System.currentTimeMillis()
+        value = try {
+            withContext(Dispatchers.IO) {
+                database.historyStatisticsSnapshot(end - 604_800_000L, end, catalogArtistIds = true).totals
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val timeFormat = remember(context, androidx.compose.ui.platform.LocalConfiguration.current) {
+        android.text.format.DateFormat.getTimeFormat(context)
+    }
     HistoryContent(
+        clockLabel = { timeFormat.format(java.util.Date(it)) },
+        dateFiltered = uiState.days != 0,
+        overview = {
+            if (showSummary) MusicBanner(
+                title = stringResource(Res.string.music_week),
+                subtitle = totals?.let { statisticsPlayCountDuration(it.playCount, it.playTimeMs) }.orEmpty(),
+            ) {
+                if (onInsights != null) TextButton(onClick = onInsights) { Text(stringResource(Res.string.music_view)) }
+            }
+        },
+        dateFilters = {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (days in listOf(0, 1, 7, 30)) {
+                    item(key = days) {
+                        FilterChip(
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
+                                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                            border = null,
+                            selected = uiState.days == days,
+                            onClick = { viewModel.setDays(days) },
+                            shape = CircleShape,
+                            label = {
+                                Text(when (days) {
+                                    0 -> stringResource(Res.string.music_all)
+                                    1 -> stringResource(Res.string.today)
+                                    else -> stringResource(Res.string.music_days, days)
+                                })
+                            },
+                        )
+                    }
+                }
+            }
+        },
         headerActions = { BuiltinPlaylistMenuButton(BuiltinPlaylist.HISTORY, koinInject<MusicDatabase>()) },
         entries = entries,
         onLoadMore = if (uiState.hasMore) viewModel::loadMore else null,

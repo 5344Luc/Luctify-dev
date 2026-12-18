@@ -104,7 +104,7 @@ val Screen.icon: ImageVector?
             Screen.Search -> LuctifyIcons.Outlined.Search
             Screen.Settings -> LuctifyIcons.Outlined.Settings
             Screen.History -> LuctifyIcons.Outlined.History
-            Screen.LocalFiles -> LuctifyIcons.Outlined.Storage
+            Screen.LocalFiles -> LuctifyIcons.Rounded.Storage
             Screen.Statistics -> LuctifyIcons.Outlined.SsidChart
             Screen.ListenTogether -> LuctifyIcons.Outlined.Group
             else -> null
@@ -119,7 +119,7 @@ val Screen.iconFilled: ImageVector?
             Screen.EasterEgg -> LuctifyIcons.Filled.QuestionMark
             Screen.Settings -> LuctifyIcons.Filled.Settings
             Screen.History -> LuctifyIcons.Filled.History
-            Screen.LocalFiles -> LuctifyIcons.Outlined.Storage
+            Screen.LocalFiles -> LuctifyIcons.Rounded.Storage
             Screen.Statistics -> LuctifyIcons.Filled.SsidChart
             Screen.ListenTogether -> LuctifyIcons.Outlined.Group
             else -> null

@@ -12,6 +12,10 @@
 
 package com.luctify.android.ui.screens
 
+import com.luctify.shared.generated.resources.songs
+import com.luctify.shared.generated.resources.music_local
+import com.luctify.shared.ui.screens.MusicArt
+import com.luctify.shared.ui.screens.MusicBanner
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -188,7 +192,7 @@ fun LocalFilesScreen(
     var infoTrack by remember { mutableStateOf<LocalAudioTrack?>(null) }
     val searchState = rememberTextFieldState()
     val unknownLabel = stringResource(Res.string.unknown)
-    val localFilesTitle = stringResource(Res.string.local_files_title)
+    val localFilesTitle = stringResource(Res.string.music_local)
     val excludedToastFormat = stringResource(Res.string.local_files_folder_excluded, "%s")
     val pinnedToastText = stringResource(Res.string.local_files_folder_pinned)
     val unpinnedToastText = stringResource(Res.string.local_files_folder_unpinned)
@@ -361,31 +365,22 @@ fun LocalFilesScreen(
         item(key = "local_header") {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(
+                if (selectedFolder != null && !showFoldersView) Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = selectedFolder?.displayName ?: localFilesTitle,
+                            text = selectedFolder?.displayName ?: stringResource(Res.string.local_files_subtitle),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text =
-                                "${stringResource(Res.string.local_files_subtitle)} · " +
-                                    stringResource(Res.string.local_files_count, filteredTracks.size),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+
                     }
                     val activeFolder = selectedFolder
                     if (activeFolder != null && !showFoldersView) {
@@ -415,53 +410,58 @@ fun LocalFilesScreen(
                             )
                         }
                     }
-                    if (filteredSongs.isNotEmpty() && !showFoldersView) {
-                        FilledTonalButton(
-                            onClick = {
-                                playerConnection?.playQueue(
-                                    songs = filteredSongs,
-                                    startIndex = 0,
-                                    queueTitle = selectedFolder?.displayName ?: localFilesTitle,
-                                    finite = true,
-                                )
-                            },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            modifier = Modifier.height(36.dp),
-                        ) {
-                            Icon(
-                                imageVector = LuctifyIcons.Rounded.PlayArrow,
-                                contentDescription = stringResource(Res.string.local_files_play_all),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                playerConnection?.shuffleQueue(
-                                    songs = filteredSongs,
-                                    queueTitle = selectedFolder?.displayName ?: localFilesTitle,
-                                )
-                            },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(
-                                imageVector = LuctifyIcons.Rounded.Shuffle,
-                                contentDescription = stringResource(Res.string.shuffle),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = ::scanDeviceAudio,
-                        enabled = !isScanning,
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = LuctifyIcons.Outlined.Refresh,
-                            contentDescription = stringResource(Res.string.local_files_rescan),
-                        )
-                    }
+
                 }
 
+                if (!isScanning && filteredSongs.isNotEmpty() && !showFoldersView) {
+                    val actions: @Composable () -> Unit = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    playerConnection?.playQueue(
+                                        songs = filteredSongs,
+                                        startIndex = 0,
+                                        queueTitle = selectedFolder?.displayName ?: localFilesTitle,
+                                        finite = true,
+                                    )
+                                },
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier.weight(1f, fill = false),
+                            ) {
+                                Icon(
+                                    imageVector = LuctifyIcons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(Res.string.local_files_play_all),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(stringResource(Res.string.local_files_play_all))
+                            }
+                            IconButton(
+                                onClick = {
+                                    playerConnection?.shuffleQueue(
+                                        songs = filteredSongs,
+                                        queueTitle = selectedFolder?.displayName ?: localFilesTitle,
+                                    )
+                                },
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
+                                Icon(
+                                    imageVector = LuctifyIcons.Rounded.Shuffle,
+                                    contentDescription = stringResource(Res.string.shuffle),
+                                )
+                            }
+                    }
+                    }
+                    if (Settings.shared.showLocalSummary) {
+                        MusicBanner(
+                            title = stringResource(Res.string.local_files_count, filteredTracks.size),
+                            art = MusicArt.Cassette,
+                            actions = actions,
+                        )
+                    } else {
+                        actions()
+                    }
+                }
                 OutlinedTextField(
                     state = searchState,
                     placeholder = { Text(stringResource(Res.string.local_files_search_hint), fontSize = 14.sp) },
@@ -539,16 +539,32 @@ fun LocalFilesScreen(
                             modifier = Modifier.height(36.dp),
                         )
                     }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(if (showFoldersView) Res.string.local_files_folders else Res.string.songs),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = ::scanDeviceAudio,
+                        enabled = !isScanning,
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            imageVector = LuctifyIcons.Outlined.Refresh,
+                            contentDescription = stringResource(Res.string.local_files_rescan),
+                        )
+                    }
                     if (!showFoldersView) {
-                        item(key = "sort_chip") {
                             val sortLabel =
                                 when (sortMode) {
                                     LocalSortMode.TITLE -> stringResource(Res.string.local_files_sort_title)
                                     LocalSortMode.ARTIST -> stringResource(Res.string.local_files_sort_artist)
                                     LocalSortMode.DURATION -> stringResource(Res.string.local_files_sort_duration)
                                 }
-                            FilterChip(
-                                selected = sortMode != LocalSortMode.TITLE,
+                            TextButton(
                                 onClick = {
                                     sortMode =
                                         when (sortMode) {
@@ -557,11 +573,10 @@ fun LocalFilesScreen(
                                             LocalSortMode.DURATION -> LocalSortMode.TITLE
                                         }
                                 },
-                                label = { Text(sortLabel, fontSize = 13.sp) },
-                                shape = CircleShape,
-                                modifier = Modifier.height(36.dp),
-                            )
-                        }
+                            ) {
+                                Icon(LuctifyIcons.Outlined.Tune, null, Modifier.size(18.dp))
+                                Text(sortLabel, fontSize = 13.sp)
+                            }
                     }
                 }
             }
@@ -865,7 +880,7 @@ private fun LocalAudioTrackRow(
                         colorScheme.surface.copy(alpha = 0f)
                     },
                 ).clickable(role = Role.Button, onClick = onClick)
-                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
+                .padding(start = 8.dp, top = 3.dp, bottom = 3.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

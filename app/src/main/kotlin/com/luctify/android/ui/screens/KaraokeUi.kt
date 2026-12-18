@@ -57,6 +57,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onSizeChanged
+import com.luctify.shared.ui.utils.artworkVerticalProgressiveBlur
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -187,6 +189,9 @@ private fun karaokeTextReadable(foreground: Color, background: Color): Boolean {
     return (max(a, b) + 0.05f) / (min(a, b) + 0.05f) >= 4.5f
 }
 
+internal val LocalKaraokeTop = androidx.compose.runtime.compositionLocalOf { 0.dp }
+internal val LocalKaraokeBottom = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
 @Composable
 internal fun KaraokeScaffold(
     tab: KaraokeTab,
@@ -196,6 +201,8 @@ internal fun KaraokeScaffold(
     queueCount: Int,
     modifier: Modifier = Modifier,
     dock: (@Composable () -> Unit)?,
+    overlayContent: Boolean,
+    header: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val destinations = KaraokeTab.entries.map { item ->
@@ -232,14 +239,47 @@ internal fun KaraokeScaffold(
         isSidebarExpandable = false,
         navigationItemVerticalArrangement = Arrangement.Center,
     ) {
-        // Only the floating bar overlays content. Other bars reserve their own space.
-        Column(
+        val density = LocalDensity.current
+        var headerPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var dockPx by remember(dock != null) { androidx.compose.runtime.mutableIntStateOf(0) }
+        var heightPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val headerHeight = with(density) { headerPx.toDp() }
+        val navHeight = if (floatingNavigation) occupied else 0.dp
+        val bottom = navHeight + with(density) { dockPx.toDp() }
+        val edge = if (heightPx > 0) (headerPx.toFloat() / heightPx).coerceIn(0f, .35f) else 0f
+        Box(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
                 .then(if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier)
-                .padding(bottom = if (floatingNavigation) occupied else 0.dp),
+                .onSizeChanged { heightPx = it.height },
         ) {
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            if (dock != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { dock() }
+            // Keep the bars stationary. Only list insets reserve space so scrolled artwork passes behind them.
+            val insetTop = overlayContent && tab != KaraokeTab.SEARCH
+            Box(
+                Modifier.fillMaxSize()
+                    .artworkVerticalProgressiveBlur(
+                        topStartFraction = (edge - .015f).coerceAtLeast(0f),
+                        topEndFraction = edge,
+                        bottomStartFraction = 1f,
+                        bottomEndFraction = 1f,
+                        maxRadius = 14.dp,
+                        enabled = insetTop && edge > 0f,
+                    )
+                    .padding(top = if (insetTop) 0.dp else headerHeight, bottom = if (overlayContent) 0.dp else bottom),
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalKaraokeTop provides if (insetTop) headerHeight else 0.dp,
+                    LocalKaraokeBottom provides if (overlayContent) bottom else 0.dp,
+                    content = content,
+                )
+            }
+            Box(Modifier.align(Alignment.TopCenter).onSizeChanged { headerPx = it.height }) { header() }
+            if (dock != null) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = navHeight)
+                        .fillMaxWidth().onSizeChanged { dockPx = it.height },
+                    contentAlignment = Alignment.Center,
+                ) { dock() }
+            }
         }
     }
 }
@@ -258,7 +298,7 @@ internal fun KaraokeTopAppBar(
 ) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(
-        Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().background(colors.surface.copy(alpha = .72f)).padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         val narrow = maxWidth < 322.dp || (maxWidth < 420.dp && LocalDensity.current.fontScale > 1.35f)

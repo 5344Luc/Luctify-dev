@@ -133,16 +133,16 @@ fun HistoryEntryRow(
             when {
                 isSelected -> MaterialTheme.colorScheme.primaryContainer
                 isSelectMode -> MaterialTheme.colorScheme.surfaceContainerLow
-                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> androidx.compose.ui.graphics.Color.Transparent
             },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
                 url = thumbnailUrl ?: "",
-                modifier = Modifier.size(56.dp).clip(ComponentShapes.SmallThumbnailShape),
+                modifier = Modifier.size(48.dp).clip(ComponentShapes.SmallThumbnailShape),
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -160,13 +160,14 @@ fun HistoryEntryRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (relativeTimeText != null) {
-                    Text(
-                        relativeTimeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            }
+            if (relativeTimeText != null) {
+                Text(
+                    relativeTimeText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
             }
             if (isSelectMode) {
                 Spacer(Modifier.width(8.dp))

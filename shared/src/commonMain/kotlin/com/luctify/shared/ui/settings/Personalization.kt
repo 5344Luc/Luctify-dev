@@ -80,8 +80,14 @@ internal fun SettingsUiRegistry.personalized(host: SharedSettingsHost): Settings
     val library = take(APPEARANCE, "libraryGrid", "libraryGridColumns") + take(CONTENT_HOME, "autoPlaylists")
     val now = take(APPEARANCE, "playerAppearance").flatMap { it.items }
     val navigation = take(APPEARANCE, "subpages").flatMap { it.items }
-    val search = take(PRIVACY, "hideRecentSearches") + take(APPEARANCE_NAVIGATION, "voiceSearch")
-    val history = take(PRIVACY, "historyPlaylists", "historyDuration")
+    val search = take(PRIVACY, "hideRecentSearches") + take(APPEARANCE_NAVIGATION, "voiceSearch") +
+        group("discovery", "", listOf(
+            toggle("showIdentifyBanner", stringResource(Res.string.pref_show_identify_banner), settings.showIdentifyBanner) { settings.showIdentifyBanner = it },
+            toggle("showMusicMoods", stringResource(Res.string.pref_show_music_moods), settings.showMusicMoods) { settings.showMusicMoods = it },
+            toggle("showMusicGenres", stringResource(Res.string.pref_show_music_genres), settings.showMusicGenres) { settings.showMusicGenres = it },
+        ))
+    val history = take(PRIVACY, "historyPlaylists", "historyDuration") +
+        group("weekly", "", listOf(toggle("showHistorySummary", stringResource(Res.string.pref_show_history_summary), settings.showHistorySummary) { settings.showHistorySummary = it }))
     take(CONTENT, "subpage:CONTENT_HOME")
     val home = updated.remove(CONTENT_HOME)?.groups.orEmpty() + take(PRIVACY, "hiddenHomeItems")
     val theme = destination(THEME_DETAILS, stringResource(Res.string.personalize_theme), icons.Palette,
@@ -107,7 +113,9 @@ internal fun SettingsUiRegistry.personalized(host: SharedSettingsHost): Settings
         destination(MUSIC_HISTORY, stringResource(Res.string.personalize_history), icons.History, history),
         destination(MUSIC_LIBRARY, stringResource(Res.string.personalize_library), icons.LibraryMusic, library),
         destination(MUSIC_LOCAL, stringResource(Res.string.personalize_files), icons.MusicNote,
-            listOf(group("local", "", listOf(toggle("local", stringResource(Res.string.personalize_local), settings.personalizeLocal) {
+            listOf(group("local", "", listOf(
+                toggle("showLocalSummary", stringResource(Res.string.pref_show_local_summary), settings.showLocalSummary) { settings.showLocalSummary = it },
+                toggle("local", stringResource(Res.string.personalize_local), settings.personalizeLocal) {
                 settings.personalizeLocal = it
             })))),
         destination(MUSIC_SEARCH, stringResource(Res.string.personalize_search), icons.Search,
@@ -121,6 +129,18 @@ internal fun SettingsUiRegistry.personalized(host: SharedSettingsHost): Settings
         destination(id, title, icon, listOf(group(id.name, "", options.filter { it.id in keys })))
     val karaoke = listOfNotNull(
         section(KARAOKE_SING, stringResource(Res.string.personalize_ksing), icons.MusicNote, "sing", "mixes"),
+        destination(KARAOKE_STATS, stringResource(Res.string.singing_stats), icons.Equalizer,
+            listOf(group("singing", "", listOf(
+                toggle("singingSummary", stringResource(Res.string.singing_summary), settings.singingSummary) { settings.singingSummary = it },
+                toggle("singingActivity", stringResource(Res.string.singing_activity), settings.singingActivity) { settings.singingActivity = it },
+                toggle("singingStreak", stringResource(Res.string.singing_streak), settings.singingStreak) { settings.singingStreak = it },
+                toggle("singingRankings", stringResource(Res.string.singing_rankings), settings.singingRankings) { settings.singingRankings = it },
+                toggle("singingArtists", stringResource(Res.string.singing_artists), settings.singingArtists) { settings.singingArtists = it },
+                toggle("singingHabits", stringResource(Res.string.singing_habits), settings.singingHabits) { settings.singingHabits = it },
+                toggle("singingMilestones", stringResource(Res.string.singing_milestones), settings.singingMilestones) { settings.singingMilestones = it },
+                toggle("singingAnimations", stringResource(Res.string.singing_animations), settings.singingAnimations) { settings.singingAnimations = it },
+                toggle("singingRemember", stringResource(Res.string.singing_remember), settings.singingRemember) { settings.singingRemember = it },
+            )))),
         section(KARAOKE_QUEUE, stringResource(Res.string.personalize_queue), LuctifyIcons.AutoMirrored.Outlined.QueueMusic, "art"),
         section(KARAOKE_BOOK, stringResource(Res.string.personalize_book), icons.MenuBook, "counts"),
         section(KARAOKE_SEARCH, stringResource(Res.string.personalize_ksearch), icons.Search, "recent", "suggest"),
@@ -195,6 +215,11 @@ private fun resetOptions(): SettingsGroupRegistration {
         hideRecentSearches = defaultValue(this::hideRecentSearches)
         voiceSearchEnabled = defaultValue(this::voiceSearchEnabled)
         personalizeLocal = defaultValue(this::personalizeLocal)
+        showLocalSummary = defaultValue(this::showLocalSummary)
+        showHistorySummary = defaultValue(this::showHistorySummary)
+        showIdentifyBanner = defaultValue(this::showIdentifyBanner)
+        showMusicMoods = defaultValue(this::showMusicMoods)
+        showMusicGenres = defaultValue(this::showMusicGenres)
         historyPlaylistsEnabled = defaultValue(this::historyPlaylistsEnabled)
         historyDuration = defaultValue(this::historyDuration)
         playerType = defaultValue(this::playerType)
@@ -209,6 +234,16 @@ private fun resetOptions(): SettingsGroupRegistration {
         immersivePlayer = defaultValue(this::immersivePlayer)
     }
     fun karaoke() = with(Settings.shared) {
+        singingSummary = defaultValue(this::singingSummary)
+        singingActivity = defaultValue(this::singingActivity)
+        singingStreak = defaultValue(this::singingStreak)
+        singingRankings = defaultValue(this::singingRankings)
+        singingArtists = defaultValue(this::singingArtists)
+        singingHabits = defaultValue(this::singingHabits)
+        singingMilestones = defaultValue(this::singingMilestones)
+        singingAnimations = defaultValue(this::singingAnimations)
+        singingRemember = defaultValue(this::singingRemember)
+        singingPeriod = defaultValue(this::singingPeriod)
         personalizeSing = defaultValue(this::personalizeSing)
         personalizeMixes = defaultValue(this::personalizeMixes)
         personalizeArt = defaultValue(this::personalizeArt)

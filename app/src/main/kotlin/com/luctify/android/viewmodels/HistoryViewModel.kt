@@ -38,6 +38,8 @@ data class HistoryUiState(
     val uiEntries: List<HistoryEntryUi> = emptyList(),
     val uiDisplayedEntries: List<HistoryEntryUi> = emptyList(),
     val query: String = "",
+    val days: Int = 0,
+    val sinceMs: Long? = null,
     val sortMode: HistorySortMode = HistorySortMode.NEWEST,
     val sortDirection: SortDirection = SortDirection.DESCENDING,
     val selectedIds: Set<Long> = emptySet(),
@@ -51,8 +53,8 @@ data class HistoryUiState(
 enum class HistoryError { LOAD, DELETE }
 
 class HistoryViewModel internal constructor(
-    private val readPage: suspend (Int, Int, String, HistorySortMode, SortDirection) -> List<HistoryEntry>,
-    private val readIds: suspend (String) -> Set<Long>,
+    private val readPage: suspend (Int, Int, String, HistorySortMode, SortDirection, Long?) -> List<HistoryEntry>,
+    private val readIds: suspend (String, Long?) -> Set<Long>,
     private val delete: suspend (Set<Long>, Boolean) -> Unit,
     private val update: suspend (Long, String, String, String?) -> Unit,
     private val sync: suspend () -> Boolean,
@@ -86,7 +88,7 @@ class HistoryViewModel internal constructor(
     private suspend fun page(
         state: HistoryUiState,
         offset: Int = 0,
-    ) = readPage(pageSize, offset, state.query, state.sortMode, state.sortDirection)
+    ) = readPage(pageSize, offset, state.query, state.sortMode, state.sortDirection, state.sinceMs)
 
     private suspend fun publish(
         entries: List<HistoryEntry>,
@@ -168,6 +170,14 @@ class HistoryViewModel internal constructor(
         }
     }
 
+    fun setDays(days: Int) {
+        val since = if (days == 0) null else java.time.LocalDate.now()
+            .minusDays(days - 1L).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        selectionJob?.cancel()
+        _uiState.value = _uiState.value.copy(days = days, sinceMs = since, selectedIds = emptySet())
+        reload()
+    }
+
     fun setQuery(query: String) {
         if (_uiState.value.query == query) return
         _uiState.value = _uiState.value.copy(query = query, selectedIds = emptySet())
@@ -202,7 +212,7 @@ class HistoryViewModel internal constructor(
         selectionJob =
             viewModelScope.launch {
                 try {
-                    val selected = readIds(query)
+                    val selected = readIds(query, _uiState.value.sinceMs)
                     _uiState.value = _uiState.value.copy(selectedIds = selected)
                 } catch (error: CancellationException) {
                     throw error
@@ -251,7 +261,7 @@ class HistoryViewModel internal constructor(
                 val state = _uiState.value
                 val limit = maxOf(pageSize, state.entries.size)
                 try {
-                    val refreshed = readPage(limit, 0, state.query, state.sortMode, state.sortDirection)
+                    val refreshed = readPage(limit, 0, state.query, state.sortMode, state.sortDirection, state.sinceMs)
                     publish(refreshed, refreshed.size == limit)
                 } catch (error: CancellationException) {
                     throw error

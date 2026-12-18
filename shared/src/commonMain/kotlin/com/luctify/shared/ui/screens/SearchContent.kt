@@ -106,6 +106,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.luctify.shared.generated.resources.Res
+import com.luctify.shared.generated.resources.see_all
 import com.luctify.shared.generated.resources.clearing_search_history
 import com.luctify.shared.generated.resources.explicit
 import com.luctify.shared.generated.resources.loading
@@ -240,6 +241,7 @@ data class SearchContentText(
 fun SearchContent(
     uiState: SearchUiState,
     text: SearchContentText,
+    onIdentify: (() -> Unit)? = null,
     onItemClick: (YTItem) -> Unit,
     onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: (YTItem) -> Unit,
@@ -299,6 +301,7 @@ fun SearchContent(
 
                     SearchPresentation.IDLE -> {
                         SearchEmptyState(
+                            onIdentify = onIdentify,
                             recentSearchItems = if (Settings.shared.hideRecentSearches) emptyList() else uiState.recentSearchItems,
                             searchHistory = uiState.searchHistory,
                             isClearingSearchHistory = uiState.isClearingSearchHistory,
@@ -366,6 +369,7 @@ private fun SearchEnterMotion(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SearchEmptyState(
+    onIdentify: (() -> Unit)?,
     recentSearchItems: List<YTItem>,
     searchHistory: List<String>,
     isClearingSearchHistory: Boolean,
@@ -444,8 +448,11 @@ private fun SearchEmptyState(
         state = listState,
         modifier = modifier.fillMaxWidth().desktopArrowScroll(listState),
         contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomContentPadding),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        if (onIdentify != null && Settings.shared.showIdentifyBanner) {
+            item(key = "identify") { IdentifyBanner(onIdentify) }
+        }
         if (recentSearchItems.isNotEmpty()) {
             item {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -456,7 +463,34 @@ private fun SearchEmptyState(
                             text = text,
                         )
                         Spacer(Modifier.height(12.dp))
-                        if (recentSearchItems.isVideoShelf()) {
+                        if (onIdentify != null && !recentSearchItems.isVideoShelf()) {
+                            var expanded by remember { mutableStateOf(false) }
+                            recentSearchItems.take(if (expanded) 10 else 5).forEach { item ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { onRecentItemClick(item) }
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(Modifier.size(48.dp).clip(ComponentShapes.ThumbnailShape).background(MaterialTheme.colorScheme.secondaryContainer)) {
+                                        if (item is PlaylistItem) {
+                                            PlaylistCoverImage(item, Modifier.fillMaxSize())
+                                        } else if (item.thumbnail != null) {
+                                            AsyncImage(url = item.displayThumbnailUrl, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                        Text(item.displayTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(quickSearchItemSubtitle(item, text), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    IconButton(onClick = { recentItemToRemove = item }) {
+                                        Icon(LuctifyIcons.Default.Close, text.removeRecentSearchItemAction)
+                                    }
+                                }
+                            }
+                            if (!expanded && recentSearchItems.size > 5) {
+                                TextButton(onClick = { expanded = true }) { Text(stringResource(Res.string.see_all)) }
+                            }
+                        } else if (recentSearchItems.isVideoShelf()) {
                             VideoShelf(
                                 items = recentSearchItems.take(10),
                                 onItemClick = onVideoItemClick,
@@ -552,7 +586,7 @@ private fun SearchEmptyState(
                     }
                 }
             }
-        } else if (recentSearchItems.isEmpty()) {
+        } else if (recentSearchItems.isEmpty() && (onIdentify == null || (!Settings.shared.showIdentifyBanner && !Settings.shared.showMusicMoods && !Settings.shared.showMusicGenres))) {
             item {
                 Box(
                     modifier = Modifier.fillParentMaxSize(),
@@ -565,6 +599,9 @@ private fun SearchEmptyState(
                     )
                 }
             }
+        }
+        if (onIdentify != null && (Settings.shared.showMusicMoods || Settings.shared.showMusicGenres)) {
+            item(key = "browse_music") { BrowseMusic(onHistoryItemClick) }
         }
     }
 }
@@ -1937,7 +1974,49 @@ private fun SearchResultGroup(
             val mainItem = items.first()
             val relatedItems = items.drop(1).take(3)
 
-            TopResultCard(
+            var expanded by remember(mainItem.id) { mutableStateOf(false) }
+            if (!expanded) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Row(
+                        Modifier.combinedClickable(
+                            onClick = { onItemClick(mainItem) },
+                            onLongClick = { onItemLongClick(mainItem) },
+                        ).padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AsyncImage(
+                            url = mainItem.displayThumbnailUrl,
+                            modifier = Modifier.size(64.dp).clip(if (mainItem is ArtistItem) CircleShape else RoundedCornerShape(14.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(mainItem.displayTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(quickSearchItemSubtitle(mainItem, text), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { expanded = true }) {
+                            Icon(LuctifyIcons.Default.MoreVert, text.moreOptions)
+                        }
+                        if (mainItem is SongItem || mainItem is ArtistItem || (mainItem is AlbumItem && onAlbumPlay != null)) androidx.compose.material3.FilledIconButton(onClick = {
+                            when {
+                                mainItem is AlbumItem && onAlbumPlay != null -> onAlbumPlay(mainItem)
+                                mainItem is SongItem -> onItemClick(mainItem)
+                                else -> onShuffleClick(mainItem)
+                            }
+                        }) {
+                            Icon(LuctifyIcons.Rounded.PlayArrow, text.play)
+                        }
+                    }
+                }
+            } else {
+                IconButton(onClick = { expanded = false }) {
+                    Icon(LuctifyIcons.Default.Close, text.moreOptions)
+                }
+            }
+            if (expanded) TopResultCard(
                 mainItem = mainItem,
                 relatedItems = relatedItems,
                 text = text,
@@ -1955,8 +2034,9 @@ private fun SearchResultGroup(
                 onAlbumPlay = onAlbumPlay?.let { play -> { (mainItem as? AlbumItem)?.let(play) } },
             )
 
-            if (items.size > 4) {
-                items.drop(4).forEach { item ->
+            val shownCount = if (expanded) 4 else 1
+            if (items.size > shownCount) {
+                items.drop(shownCount).forEach { item ->
                     itemContainer(item) {
                         SearchResultItem(
                             item = item,

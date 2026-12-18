@@ -260,7 +260,7 @@ internal fun KaraokeSearch(
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth().imePadding(),
                 state = list,
-                contentPadding = PaddingValues(top = 7.dp, bottom = 12.dp),
+                contentPadding = PaddingValues(top = 7.dp, bottom = LocalKaraokeBottom.current + 12.dp),
             ) {
                 if (!network.connected) item("offline") {
                     Text("Offline · Showing songs on this device", color = colors.onSurfaceVariant,

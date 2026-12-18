@@ -94,6 +94,7 @@ suspend fun queryAllLocalAudioTracks(
             arrayOf(
                 MediaStore.Audio.Media._ID,
                 MediaStore.Audio.Media.TITLE,
+                MediaStore.Audio.Media.DISPLAY_NAME,
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.ALBUM,
                 MediaStore.Audio.Media.ALBUM_ID,
@@ -119,6 +120,7 @@ suspend fun queryAllLocalAudioTracks(
             runCatching {
                 context.contentResolver.query(contentUri, projection, selection, null, sortOrder)?.use { cursor ->
                     val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val fileCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
                     val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                     val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                     val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
@@ -134,7 +136,7 @@ suspend fun queryAllLocalAudioTracks(
                         val mediaId = cursor.getLong(idCol)
                         if (!seenIds.add(mediaId)) continue
 
-                        val title = cursor.getString(titleCol)?.takeIf { it.isNotBlank() } ?: continue
+                        val title = localTrackTitle(cursor.getString(titleCol), cursor.getString(fileCol)) ?: continue
                         val rawArtist = cursor.getString(artistCol)?.takeIf { it.isNotBlank() && it != "<unknown>" }
                         val artistName = rawArtist ?: unknownArtist
                         val albumName = cursor.getString(albumCol)?.takeIf { it.isNotBlank() && it != "<unknown>" }
@@ -214,4 +216,10 @@ fun normalizeFolderPath(rawPath: String?): String? {
             normalized.substringBeforeLast('/', "").trim('/')
         }
     return folder.takeIf { it.isNotBlank() }
+}
+
+internal fun localTrackTitle(title: String?, filename: String?): String? {
+    val metadata = title?.trim()?.takeUnless { it.isBlank() || it.equals("<unknown>", true) }
+    if (metadata != null && metadata != filename) return metadata
+    return filename?.substringBeforeLast('.')?.replace('_', ' ')?.trim()?.takeIf { it.isNotBlank() } ?: metadata
 }
