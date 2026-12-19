@@ -224,7 +224,7 @@ internal class AndroidVideoModeController(
         song: SongItem,
         resource: PlaybackResource,
     ) {
-        val videoRequested = song.karaokeTurn?.let { !it.audioOnly } ?: _isVideoViewerVisible.value
+        val videoRequested = song.karaokeTurn != null || _isVideoViewerVisible.value
         val hasVideo = shouldActivateQueueVideoMode(videoRequested, resource.hasVideo)
         onQueuePlaybackStarted(song, hasVideo, resource)
     }
@@ -259,6 +259,7 @@ internal class AndroidVideoModeController(
     }
 
     fun setVideoMode(wantVideo: Boolean) {
+        if (!wantVideo && player.currentSong.value?.karaokeTurn != null) return
         if (AndroidDeviceConnect.manager.remote.isFollowing) return
         if (wantVideo && !Settings.shared.musicVideoPlaybackEnabled) return
         if (!wantVideo && _isVideoModeResolving.value && !_isVideoModeActive.value) {

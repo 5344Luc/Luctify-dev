@@ -350,9 +350,18 @@ class LegacyDownloadImportTest {
             player.release()
             manager.importLegacyDownloads()
             val entry = checkNotNull(database.dao().cachedAudio("playing"))
-            val source = LegacyAudioSource(File(entry.filePath))
+            val manifest = File(entry.filePath)
+            val spans = LegacyAudioFile.read(manifest).spans.map { File(it.path) }
+            assertTrue(spans.isNotEmpty())
+            val source = LegacyAudioSource(manifest)
             try {
-                assertTrue(manager.clearCache())
+                val second = LegacyAudioSource(manifest)
+                try {
+                    assertTrue(manager.clearCache())
+                    assertTrue(LegacyAudioFile.read(manifest).spans.isEmpty())
+                } finally {
+                    second.close()
+                }
                 assertNull(database.dao().cachedAudio("playing"))
                 val bytes = ByteArray(audio.size)
                 var position = 0
@@ -367,6 +376,7 @@ class LegacyDownloadImportTest {
             } finally {
                 source.close()
             }
+            assertTrue(spans.none { it.exists() })
         }
 
     @Test

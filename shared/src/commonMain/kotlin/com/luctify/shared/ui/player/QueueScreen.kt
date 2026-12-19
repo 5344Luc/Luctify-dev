@@ -297,6 +297,7 @@ data class QueueTrack(
     val entryKey: Long = -1L,
     val uniqueKey: String = id,
     val thumbnailAspectRatio: Float = 1f,
+    val karaokeTurn: com.luctify.shared.model.KaraokeTurn? = null,
 )
 
 internal fun prepareQueueTracks(
@@ -322,6 +323,7 @@ internal fun prepareQueueTracks(
             entryKey = entryKey,
             uniqueKey = entryKey.toString(),
             thumbnailAspectRatio = item.thumbnailAspectRatio,
+            karaokeTurn = item.karaokeTurn,
         )
     }
 
@@ -1542,7 +1544,7 @@ private fun TrackItem(
                     }
                     Text(
                         text =
-                            listOf(track.artist, durationText)
+                            listOfNotNull(track.karaokeTurn?.singerLabel(), track.artist, durationText)
                                 .filter { it.isNotBlank() }
                                 .joinToString(" \u00b7 "),
                         style =
@@ -1692,6 +1694,7 @@ fun QueueScreen(
     val addToPlaylist = platform.rememberPlaylistAdder()
     val queueTitleFallback = stringResource(Res.string.queue)
     val snackbarHostState = remember { SnackbarHostState() }
+    var turnMenuKey by remember(uiState.queueEntryKeys.getOrNull(uiState.currentQueueIndex), canControlPlayback) { mutableStateOf<Long?>(null) }
     val currentEntryKey = uiState.queueEntryKeys.getOrNull(uiState.currentQueueIndex)
 
     val tracks =
@@ -1833,7 +1836,11 @@ fun QueueScreen(
             }
             when (event) {
                 is QueueEvent.PlayTrack -> {
-                    if (pendingReorder == null) viewModel.playQueueEntry(event.entryKey)
+                    if (pendingReorder == null) {
+                        val track = tracks.firstOrNull { it.entryKey == event.entryKey }
+                        if (track?.karaokeTurn != null) turnMenuKey = track.entryKey
+                        else if (track != null) viewModel.playQueueEntry(event.entryKey)
+                    }
                 }
 
                 is QueueEvent.OpenTrackMenu -> {
@@ -1965,6 +1972,32 @@ fun QueueScreen(
         reorderEnabled = !awaitingReorder,
         snackbarHostState = snackbarHostState,
     )
+
+    turnMenuKey?.let { key ->
+        val track = tracks.firstOrNull { it.entryKey == key }
+        if (track?.karaokeTurn != null && canControlPlayback) {
+            KaraokeTurnDialog(
+                track = track,
+                alreadyNext = track.queueIndex == uiState.currentQueueIndex + 1,
+                dismiss = { turnMenuKey = null },
+                singNow = {
+                    turnMenuKey = null
+                    viewModel.playQueueEntry(key)
+                    onClose()
+                },
+                playNext = {
+                    turnMenuKey = null
+                    viewModel.playNextQueueEntry(key)
+                },
+                remove = {
+                    turnMenuKey = null
+                    showRemovalUndo(viewModel.removeQueueEntry(key))
+                },
+            )
+        } else {
+            LaunchedEffect(key) { turnMenuKey = null }
+        }
+    }
 
     val menuEntryKey = trackMenuEntryKey
     if (menuEntryKey != null) {

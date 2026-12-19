@@ -116,6 +116,7 @@ import com.luctify.shared.discord.PresenceStatus
 import com.luctify.shared.discord.discordPlaybackTimestamps
 import com.luctify.shared.discord.resolveDiscordButtonLabel
 import com.luctify.shared.generated.resources.Res
+import com.luctify.shared.generated.resources.music_video_unavailable
 import com.luctify.shared.generated.resources.playback_unable_to_play_queued_track
 import com.luctify.shared.generated.resources.playback_error_network
 import com.luctify.shared.generated.resources.search_no_results
@@ -1723,7 +1724,7 @@ class MusicService :
         var failedResource = player.currentPlaybackResource.value
         var hints = song.toAndroidContentHints(wantVideo = failedResource?.hasVideo ?: Settings.shared.videoViewerVisible)
         val karaokeTurn = song.karaokeTurn
-        val karaokeVideo = karaokeTurn != null && !karaokeTurn.audioOnly && failedResource?.hasVideo == true
+        val karaokeVideo = karaokeTurn != null
         if (karaokeVideo && Settings.shared.musicVideoQuality == MusicVideoQuality.AUTO) {
             failedResource?.videoHeight?.takeIf { it > 0 }?.let { height ->
                 hints = hints.copy(maxVideoHeight = minOf(height, hints.maxVideoHeight ?: height))
@@ -1918,7 +1919,7 @@ class MusicService :
                                     excludedProfiles = excluded,
                                 )
                             }
-                        if (!fresh.hasVideo && karaokeVideoHasRecovered()) return@recover true
+                        if (!song.acceptsPlaybackTracks(fresh.hasVideo)) return@recover karaokeVideoHasRecovered()
                         val committed =
                             player.prepareAndPlay(
                                 song = song,
@@ -2127,9 +2128,9 @@ class MusicService :
             return false
         }
         val wantVideo =
-            shouldRequestQueueVideo(
+            request.song.karaokeTurn != null || shouldRequestQueueVideo(
                 isVideoSong = request.song.isVideoSong,
-                isVideoModeActive = request.song.karaokeTurn?.let { !it.audioOnly } ?: Settings.shared.videoViewerVisible,
+                isVideoModeActive = Settings.shared.videoViewerVisible,
                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                 isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
                 isPodcast = request.song.isPodcast,
@@ -3350,7 +3351,7 @@ class MusicService :
         wantVideo: Boolean = song.isVideoSong,
     ): PlaybackFetchResult =
         withContext(Dispatchers.IO) {
-            if (song.isLocal && !song.endpointParams.isNullOrBlank()) {
+            if (song.karaokeTurn == null && song.isLocal && !song.endpointParams.isNullOrBlank()) {
                 return@withContext PlaybackFetchResult(
                     resource =
                         PlaybackResource(
@@ -3369,11 +3370,11 @@ class MusicService :
             }
             val connected = PlaybackNetworkStateStore.current.connected
             if (song.karaokeTurn != null || !connected) {
-                karaokeVideoDownloads.resource(song, wantVideo)?.let { return@withContext PlaybackFetchResult(resource = it) }
+                karaokeVideoDownloads.resource(song, wantVideo || song.karaokeTurn != null)?.let { return@withContext PlaybackFetchResult(resource = it) }
             }
             // Video mode stays on across songs, but a plain song has no video of its own, so its saved file wins.
             val skipSavedAudio = wantVideo && connected && (song.isVideoSong || song.isPodcast || song.karaokeTurn != null)
-            cachedAudioResource(skipSavedAudio) { audioCacheManager.getCachedPlaybackResource(song) }
+            if (song.karaokeTurn == null) cachedAudioResource(skipSavedAudio) { audioCacheManager.getCachedPlaybackResource(song) }
                 ?.let { return@withContext PlaybackFetchResult(resource = it) }
             if (!connected && !song.isLocal && !song.id.startsWith("local_")) return@withContext PlaybackFetchResult()
             val hints = song.toAndroidContentHints(wantVideo = wantVideo)
@@ -3393,6 +3394,9 @@ class MusicService :
                         playbackAudioQuality(),
                         sourceSong = song,
                     )
+                if (!song.acceptsPlaybackTracks(resource.hasVideo)) {
+                    return@withContext PlaybackFetchResult(errorReason = getString(Res.string.music_video_unavailable))
+                }
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "resource resolve success videoId=%s wantVideo=%s client=%s profile=%s hasVideo=%s directVideo=%s sabrVideo=%s audioItag=%s videoItag=%s videoMime=%s videoCodec=%s videoSize=%sx%s availableHeights=%s",
                     song.id,
@@ -3416,7 +3420,7 @@ class MusicService :
                 throw e
             } catch (e: Exception) {
                 Timber.tag(MUSIC_VIDEO_TAG).w(e, "resource resolve failed videoId=%s wantVideo=%s", song.id, wantVideo)
-                if (wantVideo) {
+                if (wantVideo && song.karaokeTurn == null) {
                     cachedAudioResource(wantVideo = true, videoResolutionFailed = true) {
                         audioCacheManager.getCachedPlaybackResource(song)
                     }?.let { return@withContext PlaybackFetchResult(resource = it) }

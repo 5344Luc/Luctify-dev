@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import com.luctify.shared.ui.utils.artworkVerticalProgressiveBlur
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -246,9 +247,12 @@ internal fun KaraokeScaffold(
         val headerHeight = with(density) { headerPx.toDp() }
         val navHeight = if (floatingNavigation) occupied else 0.dp
         val bottom = navHeight + with(density) { dockPx.toDp() }
-        val edge = if (heightPx > 0) (headerPx.toFloat() / heightPx).coerceIn(0f, .35f) else 0f
+        val fadePx = with(density) { 20.dp.toPx() }
+        val contentHeight = heightPx.coerceAtLeast(1).toFloat()
+        val blurStart = ((headerPx - fadePx) / contentHeight).coerceIn(0f, 1f)
+        val blurEnd = (headerPx / contentHeight).coerceIn(0f, 1f)
         Box(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
+            Modifier.fillMaxSize()
                 .then(if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier)
                 .onSizeChanged { heightPx = it.height },
         ) {
@@ -257,12 +261,12 @@ internal fun KaraokeScaffold(
             Box(
                 Modifier.fillMaxSize()
                     .artworkVerticalProgressiveBlur(
-                        topStartFraction = (edge - .015f).coerceAtLeast(0f),
-                        topEndFraction = edge,
+                        topStartFraction = blurStart,
+                        topEndFraction = blurEnd,
                         bottomStartFraction = 1f,
                         bottomEndFraction = 1f,
                         maxRadius = 14.dp,
-                        enabled = insetTop && edge > 0f,
+                        enabled = insetTop && headerPx > 0 && blurEnd > blurStart,
                     )
                     .padding(top = if (insetTop) 0.dp else headerHeight, bottom = if (overlayContent) 0.dp else bottom),
             ) {
@@ -272,7 +276,25 @@ internal fun KaraokeScaffold(
                     content = content,
                 )
             }
-            Box(Modifier.align(Alignment.TopCenter).onSizeChanged { headerPx = it.height }) { header() }
+            // Both effects end at the header inset where the genre chips start.
+            if (insetTop && headerPx > 0) {
+                val surface = MaterialTheme.colorScheme.surface
+                Box(
+                    Modifier.fillMaxWidth().height(headerHeight)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to surface.copy(alpha = .82f),
+                                (headerPx - fadePx).coerceAtLeast(0f) / headerPx to surface.copy(alpha = .64f),
+                                1f to surface.copy(alpha = 0f),
+                            ),
+                        ),
+                )
+            }
+            Box(
+                Modifier.align(Alignment.TopCenter)
+                    .onSizeChanged { headerPx = it.height }
+                    .windowInsetsPadding(WindowInsets.statusBars),
+            ) { header() }
             if (dock != null) {
                 Box(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = navHeight)
@@ -298,7 +320,7 @@ internal fun KaraokeTopAppBar(
 ) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(
-        Modifier.fillMaxWidth().background(colors.surface.copy(alpha = .72f)).padding(horizontal = 16.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         val narrow = maxWidth < 322.dp || (maxWidth < 420.dp && LocalDensity.current.fontScale > 1.35f)

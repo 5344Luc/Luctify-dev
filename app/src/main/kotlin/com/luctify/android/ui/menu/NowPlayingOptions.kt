@@ -29,6 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import com.luctify.shared.model.isLive
+import com.luctify.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -267,6 +270,51 @@ internal fun canUseNowPlayingPreview(): Boolean {
         configuration.screenHeightDp >= 760 * fontScale
 }
 
+@Composable
+internal fun androidx.compose.foundation.layout.RowScope.KaraokeAdjustmentButtons(
+    connection: PlayerConnection,
+    allowed: Boolean,
+) {
+    val song by connection.currentSong.collectAsStateWithLifecycle()
+    val speed by connection.playbackSpeedFlow.collectAsStateWithLifecycle()
+    val pitch by connection.playbackPitchFlow.collectAsStateWithLifecycle()
+    val resource by connection.currentPlaybackResource.collectAsStateWithLifecycle()
+    val remote by AndroidDeviceConnect.manager.remote.state.collectAsStateWithLifecycle()
+    val turn = song?.karaokeTurn?.id ?: return
+    if (!allowed || song?.isLive == true || resource?.hasVideo != true ||
+        (remote.targetId != null && AndroidDeviceConnect.manager.remote.isFollowing)
+    ) return
+    var selected by remember(turn) { mutableStateOf<KaraokeAdjustment?>(null) }
+    for (action in KaraokeAdjustment.entries) {
+        val key = action == KaraokeAdjustment.Key
+        androidx.compose.material3.Surface(
+            onClick = { selected = action }, modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Row(Modifier.heightIn(min = 52.dp), horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (key) LuctifyIcons.Outlined.MusicNote else LuctifyIcons.Default.Speed, null, Modifier.size(20.dp))
+                Text(
+                    if (key) stringResource(Res.string.karaoke_key_value, playbackPitchToSemitones(pitch).roundToInt())
+                    else stringResource(Res.string.karaoke_speed_value, NumberFormat.getNumberInstance().format(speed)),
+                    Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+    selected?.let { action ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            confirmButton = {},
+            text = {
+                KaraokeAdjustmentControls(action, speed, pitch, { newSpeed, newPitch ->
+                    connection.setKaraokeTempoPitch(turn, newSpeed, newPitch)
+                }, onBack = { selected = null })
+            },
+        )
+    }
+}
+
 private enum class KaraokeAdjustment { Key, Tempo }
 
 @Composable
@@ -280,26 +328,29 @@ private fun KaraokeAdjustmentControls(
     val semitones = playbackPitchToSemitones(pitch).roundToInt()
     val tempo = adjustment == KaraokeAdjustment.Tempo
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onBack) { Text("Back") }
-        Text(if (tempo) "Tempo and pitch" else "Adjust key", style = MaterialTheme.typography.titleLarge)
+        TextButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
+        Text(stringResource(if (tempo) Res.string.karaoke_adjust_tempo else Res.string.karaoke_adjust_key), style = MaterialTheme.typography.titleLarge)
         if (tempo) {
-            Text("Tempo · ${NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }.format(speed)}×")
+            val label = stringResource(Res.string.karaoke_speed_value, NumberFormat.getNumberInstance().format(speed))
+            Text(label)
             Slider(
                 value = speed,
                 onValueChange = { onChange(it, pitch) },
                 valueRange = 0.5f..2f,
-                modifier = Modifier.semantics { contentDescription = "Tempo" },
+                modifier = Modifier.semantics { contentDescription = label },
             )
         }
-        Text(if (semitones == 0) "Original key" else "${if (semitones > 0) "+" else ""}$semitones semitones")
+        Text(stringResource(Res.string.karaoke_key_value, semitones))
+        val lower = stringResource(Res.string.karaoke_lower_key)
+        val raise = stringResource(Res.string.karaoke_raise_key)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(enabled = semitones > -12, onClick = {
                 onChange(speed, semitonesToPlaybackPitch((semitones - 1).toFloat()))
-            }) { Text("−", Modifier.semantics { contentDescription = "Lower key" }) }
-            TextButton(onClick = { onChange(speed, 1f) }) { Text("Reset key") }
+            }) { Text("−", Modifier.semantics { contentDescription = lower }) }
+            TextButton(onClick = { onChange(speed, 1f) }) { Text(stringResource(Res.string.karaoke_reset_key)) }
             TextButton(enabled = semitones < 12, onClick = {
                 onChange(speed, semitonesToPlaybackPitch((semitones + 1).toFloat()))
-            }) { Text("+", Modifier.semantics { contentDescription = "Raise key" }) }
+            }) { Text("+", Modifier.semantics { contentDescription = raise }) }
         }
     }
 }

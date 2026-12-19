@@ -55,7 +55,7 @@ internal suspend fun recoverPlaybackResource(
     if (action == PlaybackRecoveryAction.REBUILD_RENDERER || (!failedLocalResource && action == PlaybackRecoveryAction.RETRY_SAME_URL)) {
         val resource =
             if (action == PlaybackRecoveryAction.REBUILD_RENDERER && currentResource?.hasVideo == true &&
-                failure?.isVideoRendererFailure() == true
+                sourceSong.karaokeTurn == null && failure?.isVideoRendererFailure() == true
             ) {
                 currentResource.copy(
                     videoUrl = null,
@@ -116,6 +116,7 @@ internal suspend fun recoverPlaybackResource(
                     )
                 }
             }
+        check(sourceSong.acceptsPlaybackTracks(resource.hasVideo))
         RecoveryResourceResult(resource, nextBudget)
     } catch (e: CancellationException) {
         throw e

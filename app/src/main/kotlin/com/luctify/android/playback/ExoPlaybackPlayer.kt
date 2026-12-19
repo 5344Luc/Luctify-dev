@@ -299,6 +299,9 @@ internal fun warmReplacementAction(
     return if ((!sourcePlaying || candidatePlaying) && buffered) WarmReplacementAction.COMMIT else WarmReplacementAction.WAIT
 }
 
+internal fun shouldKeepVideoActive(hasSurface: Boolean, song: SongItem?, hasVideo: Boolean): Boolean =
+    hasSurface || (song?.karaokeTurn != null && hasVideo)
+
 internal fun shouldEnableVideoTrack(
     hasVideo: Boolean,
     preserveWarmTrack: Boolean,
@@ -836,7 +839,7 @@ class ExoPlaybackPlayer(
                 recordPlaybackState("Android playback state changed.")
                 if (state == Player.STATE_READY) {
                     activeVideoSourcePrepared = true
-                    updateVideoProducer(activeVideoSource, activeVideoSurface != null)
+                    updateVideoProducer(activeVideoSource, keepVideoActive)
                 }
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "state changed player=%s instance=%d videoId=%s state=%s playWhenReady=%s loading=%s positionMs=%d bufferedMs=%d",
@@ -1658,6 +1661,11 @@ class ExoPlaybackPlayer(
 
     private var activeVideoSurface: Any? = null
 
+    // A collapsed Karaoke player still needs the merged stream at the audio clock.
+    // Detach the view, but keep consuming video until this turn ends.
+    private val keepVideoActive: Boolean
+        get() = shouldKeepVideoActive(activeVideoSurface != null, currentSongValue, currentResource?.hasVideo == true)
+
     override fun setVideoSurface(surface: Any?) {
         Timber.tag(MUSIC_VIDEO_TAG).d(
             "surface attach player=%s instance=%d videoId=%s old=%s new=%s",
@@ -1669,8 +1677,8 @@ class ExoPlaybackPlayer(
         )
         activeVideoSurface = surface
         recordPlaybackState("Android playback surface changed.")
-        updateVideoProducer(activeVideoSource, surface != null)
-        setVideoTrackEnabled(exo, surface != null)
+        updateVideoProducer(activeVideoSource, keepVideoActive)
+        setVideoTrackEnabled(exo, keepVideoActive)
         applyVideoSurface(exo, surface)
     }
 
@@ -1685,9 +1693,9 @@ class ExoPlaybackPlayer(
                 surfaceName(activeVideoSurface),
             )
             activeVideoSurface = null
-            updateVideoProducer(activeVideoSource, false)
+            updateVideoProducer(activeVideoSource, keepVideoActive)
             removeVideoSurface(exo, surface)
-            setVideoTrackEnabled(exo, false)
+            setVideoTrackEnabled(exo, keepVideoActive)
         } else {
             Timber.tag(MUSIC_VIDEO_TAG).d(
                 "surface clear ignored player=%s instance=%d requested=%s active=%s",
@@ -1796,6 +1804,9 @@ class ExoPlaybackPlayer(
         onFailure: (Throwable) -> Unit,
     ): AndroidPlaybackPlayer.PlaybackPreloadToken? =
         withContext(Dispatchers.Main.immediate) {
+            if (sourceSong?.acceptsPlaybackTracks(resource.hasVideo) == false ||
+                playbackSong?.acceptsPlaybackTracks(resource.hasVideo) == false
+            ) return@withContext null
             if (
                 currentInstance != expectedCurrentPlaybackInstanceId ||
                 currentResource?.videoId != expectedCurrentVideoId
@@ -2446,7 +2457,7 @@ class ExoPlaybackPlayer(
         activeVideoSource?.closePlaybackSource()
         activeAudioSource = nextAudioSource
         activeVideoSource = nextVideoSource
-        updateVideoProducer(activeVideoSource, activeVideoSurface != null)
+        updateVideoProducer(activeVideoSource, activeVideoSurface != null || song.karaokeTurn != null)
         nextPlayer = null
         nextPlaylistIndex = C.INDEX_UNSET
         nextPlaylistQueueEntryKey = null
@@ -2482,7 +2493,7 @@ class ExoPlaybackPlayer(
                 isLive = resource.isLive || effectiveSong.isLive || candidate.isCurrentMediaItemLive,
             )
         if (!usesPlaylist) attachPlayerListeners(candidate)
-        setVideoTrackEnabled(candidate, activeVideoSurface != null)
+        setVideoTrackEnabled(candidate, shouldKeepVideoActive(activeVideoSurface != null, song, resource.hasVideo))
         applyVideoSurface(candidate, activeVideoSurface)
         transitionGain = initialTransitionGain.coerceIn(0f, 1f)
         nextTransitionGain = 0f
@@ -2606,6 +2617,10 @@ class ExoPlaybackPlayer(
         seekSource: PlaybackSeekSource?,
     ): Boolean =
         withContext(Dispatchers.Main.immediate) {
+            if (!song.acceptsPlaybackTracks(resource.hasVideo)) {
+                onPrepareFailure(IllegalStateException("Karaoke requires a video stream"))
+                return@withContext false
+            }
             Timber.tag(MUSIC_VIDEO_TAG).d(
                 "prepare requested player=%s videoId=%s positionMs=%d resume=%s recoveryInstance=%s replaceQueueItem=%s %s",
                 playerId(),
@@ -2774,7 +2789,7 @@ class ExoPlaybackPlayer(
                 candidate,
                 shouldEnableVideoTrack(
                     hasVideo = preparedResource.hasVideo,
-                    preserveWarmTrack = prepareInBackground,
+                    preserveWarmTrack = prepareInBackground || song.karaokeTurn != null,
                     hasSurface = activeVideoSurface != null,
                 ),
             )
@@ -3029,10 +3044,10 @@ class ExoPlaybackPlayer(
                             currentResource = preparedResource
                             activeAudioSource = nextAudioSource
                             activeVideoSource = nextVideoSource
-                            updateVideoProducer(activeVideoSource, activeVideoSurface != null)
+                            updateVideoProducer(activeVideoSource, activeVideoSurface != null || song.karaokeTurn != null)
                             sourceCommitted = true
                             attachPlayerListeners(candidate)
-                            setVideoTrackEnabled(candidate, shouldEnableVideoTrackAfterWarmup(preparedResource.hasVideo, surface != null))
+                            setVideoTrackEnabled(candidate, shouldEnableVideoTrackAfterWarmup(preparedResource.hasVideo, surface != null || song.karaokeTurn != null))
                             applyVideoSurface(candidate, surface)
                             candidate.setAudioAttributes(playbackAudioAttributes, appMayTakeAudioFocus(context))
                             applyPlaybackGains()
@@ -3101,7 +3116,7 @@ class ExoPlaybackPlayer(
                     }
                     activeAudioSource = nextAudioSource
                     activeVideoSource = nextVideoSource
-                    updateVideoProducer(activeVideoSource, activeVideoSurface != null)
+                    updateVideoProducer(activeVideoSource, activeVideoSurface != null || song.karaokeTurn != null)
                     sourceCommitted = true
                 }
                 val currentQueueSong = queue.currentSong()?.let(SongMetadataState::apply)
@@ -3401,7 +3416,7 @@ class ExoPlaybackPlayer(
 
     private fun updateSourcePosition() {
         activeAudioSource?.updatePlaybackPosition(_currentPosition.value)
-        if (activeVideoSurface != null) activeVideoSource?.updatePlaybackPosition(_currentPosition.value)
+        if (keepVideoActive) activeVideoSource?.updatePlaybackPosition(_currentPosition.value)
     }
 
     private fun closeActiveVideoSource() {

@@ -2185,6 +2185,7 @@ class PlayerViewModel(
         val isSuggested: Boolean = false,
         val thumbnailAspectRatio: Float = 1f,
         val musicVideoType: String? = null,
+        val karaokeTurn: com.luctify.shared.model.KaraokeTurn? = null,
     )
 
     private suspend fun SongItem.toQueueItemUiModel(isSuggested: Boolean): QueueItemUiModel =
@@ -2200,6 +2201,7 @@ class PlayerViewModel(
                 isSaved = libraryRemoveToken != null,
                 isSuggested = isSuggested,
                 thumbnailAspectRatio = previewAspectRatio,
+                karaokeTurn = this@toQueueItemUiModel.karaokeTurn,
                 musicVideoType = musicVideoType,
             )
         }

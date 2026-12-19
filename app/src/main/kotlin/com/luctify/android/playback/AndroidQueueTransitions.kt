@@ -271,9 +271,9 @@ internal class AndroidQueueTransitions(
                 ?.takeIf { it.id == trigger.nextVideoId } ?: return
         val sourceSong = SongMetadataState.apply(nextSong)
         val wantNextVideo =
-            shouldRequestQueueVideo(
+            nextSong.karaokeTurn != null || shouldRequestQueueVideo(
                 isVideoSong = nextSong.isVideoSong,
-                isVideoModeActive = nextSong.karaokeTurn?.let { !it.audioOnly } ?: Settings.shared.videoViewerVisible,
+                isVideoModeActive = Settings.shared.videoViewerVisible,
                 isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
                 isPodcast = nextSong.isPodcast,
                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
@@ -705,13 +705,7 @@ internal class AndroidQueueTransitions(
             player.songQueue.value
                 .getOrNull(player.currentMediaItemIndex.value + 1)
                 ?.let { it.id == nextSong.id && it.karaokeTurn == nextSong.karaokeTurn } == true &&
-            shouldRequestQueueVideo(
-                isVideoSong = nextSong.isVideoSong,
-                isVideoModeActive = nextSong.karaokeTurn?.let { !it.audioOnly } ?: Settings.shared.videoViewerVisible,
-                isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
-                isPodcast = nextSong.isPodcast,
-                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-            ) == wantVideo
+            isQueuePlaybackModeCurrent(nextSong, wantVideo, Settings.shared.videoViewerVisible, Settings.shared.musicVideoPlaybackEnabled)
 
     internal data class NextTrackPreloadAttempt(
         val currentPlaybackInstanceId: Long,

@@ -84,6 +84,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
+import com.luctify.android.ui.menu.KaraokeAdjustmentButtons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -2215,6 +2216,9 @@ fun LuctifyApp(
                                         }
                                     },
                                 isKaraokeMode = isKaraokeMode,
+                                karaokeAdjustments = { allowed ->
+                                    KaraokeAdjustmentButtons(playerConnection, allowed)
+                                },
                                 onShowKaraokeOptions = { showKaraokePlayerOptions = true },
                                 onClose = {
                                     playerBottomSheetState.collapseSoft()

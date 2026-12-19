@@ -564,6 +564,7 @@ fun PlayerScreen(
     onLyricsVisibleChange: (Boolean) -> Unit = {},
     isScreenVisible: Boolean = true,
     onShowKaraokeOptions: (() -> Unit)? = null,
+    karaokeAdjustments: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = {},
 ) {
     val isPlayerContentVisible by remember(bottomSheetState) {
         derivedStateOf { bottomSheetState.value > bottomSheetState.collapsedBound && !bottomSheetState.isCollapsed }
@@ -999,7 +1000,8 @@ fun PlayerScreen(
                     if (displayCutoutTopPadding > 0.dp) displayCutoutTopPadding + 4.dp else 0.dp,
                     if (isImmersive) 16.dp else 0.dp,
                 )
-            val queuePeekHeight = if (useLandscapeLayout) 0.dp else QueuePeekHeight + 16.dp + navigationBarBottomPadding
+            val karaokeLayout = isKaraokeMode && !useLandscapeLayout && !isTv && !uiState.isLyricsVisible
+            val queuePeekHeight = if (useLandscapeLayout || karaokeLayout) 0.dp else QueuePeekHeight + 16.dp + navigationBarBottomPadding
             val queueSheetState =
                 rememberBottomSheetState(
                     dismissedBound = 0.dp,
@@ -1378,6 +1380,44 @@ fun PlayerScreen(
                                 onOpenCast = openCastDialog,
                                 isCasting = castState.isConnected,
                                 isBuffering = castState.isBuffering,
+                            )
+                        } else if (karaokeLayout) {
+                            val colors = MaterialTheme.colorScheme
+                            KaraokePlayerContent(
+                                song = currentSong, next = nextSong, liked = isLiked,
+                                onClose = onClose, onCast = { openCastDialog() }, onMenu = openPlayerOptions,
+                                onLike = toggleDisplayedLike, onShare = shareDisplayedSong,
+                                onQueue = ::openQueueSheet,
+                                adjustments = { karaokeAdjustments(!isListenTogetherGuest && !castState.isConnected) },
+                                video = {
+                                    if (showVideoSurface) {
+                                        platform.MusicVideoSurface(
+                                            cornerRadius = 12.dp, fillContainer = true, showControls = true,
+                                            useSurfaceView = false, onFullscreenClick = onToggleFullscreen,
+                                            onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    } else if (isPlaybackLoading) {
+                                        androidx.compose.material3.CircularProgressIndicator()
+                                    }
+                                },
+                                transport = {
+                                    PlayerProgressSlider(
+                                        viewModel = viewModel, duration = duration, isPlaying = isPlaying,
+                                        textBackgroundColor = colors.onSurface, canSeek = !isListenTogetherGuest,
+                                        isCasting = castState.isConnected, songId = currentSong?.id,
+                                        progressColor = luctifyAccent(), isLive = uiState.isLive || playbackResource?.isLive == true,
+                                    )
+                                    LuctifyStudioControls(
+                                        isPlaying = isPlaying, isLoading = isPlaybackLoading && contentActive,
+                                        shuffleEnabled = isShuffleOn, repeatMode = repeatMode,
+                                        contentColor = colors.onSurface, accentColor = luctifyAccent(),
+                                        onAccentColor = luctifyOnAccent(), onToggleShuffle = { viewModel.toggleShuffle() },
+                                        onSkipPrevious = { viewModel.previous() }, onTogglePlay = { viewModel.togglePlayPause() },
+                                        onSkipNext = { viewModel.next() }, onToggleRepeat = { viewModel.toggleRepeat() },
+                                        playPauseFocusRequester = playPauseFocusRequester,
+                                    )
+                                },
                             )
                         } else if (useLandscapeLayout) {
                             if (useTabletLayout || landscapeQueueVisible) {
@@ -2641,7 +2681,7 @@ fun PlayerScreen(
                                     }
                                 },
                                 collapsedContent = {
-                                    if (playerType == PlayerType.CLASSIC) {
+                                    if (karaokeLayout) Unit else if (playerType == PlayerType.CLASSIC) {
                                         VintageClassicBottomBar(
                                             queueText = stringResource(Res.string.queue),
                                             sleepTimerText = stringResource(Res.string.sleep_timer),

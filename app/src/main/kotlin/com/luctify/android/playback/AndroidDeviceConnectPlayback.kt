@@ -181,7 +181,7 @@ internal class AndroidDeviceConnectPlayback(
                     video.clearVideoMode()
                     player.pause()
                     val wantVideo =
-                        shouldRequestQueueVideo(
+                        song.karaokeTurn != null || shouldRequestQueueVideo(
                             isVideoSong = song.isVideoSong,
                             videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                         )

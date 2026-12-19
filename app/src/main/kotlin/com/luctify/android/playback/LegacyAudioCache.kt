@@ -14,6 +14,7 @@ package com.luctify.android.playback
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.os.Build
 import android.util.AtomicFile
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.ContentMetadata
@@ -27,6 +28,8 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 internal data class LegacyDownload(
     val songId: String,
@@ -224,10 +227,30 @@ internal data class LegacyAudioFile(
 
     fun write(file: File) {
         check(file.parentFile!!.mkdirs() || file.parentFile!!.isDirectory)
+        val bytes = Json.encodeToString(this).toByteArray()
+        // AtomicFile.finishWrite can silently fail to replace an existing file on Windows.
+        if (Build.VERSION.SDK_INT >= 26 && file.exists()) {
+            val replacement = File.createTempFile("legacy-", ".tmp", file.parentFile)
+            try {
+                replacement.outputStream().use {
+                    it.write(bytes)
+                    it.fd.sync()
+                }
+                Files.move(
+                    replacement.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } finally {
+                replacement.delete()
+            }
+            return
+        }
         val atomic = AtomicFile(file)
         val output = atomic.startWrite()
         try {
-            output.write(Json.encodeToString(this).toByteArray())
+            output.write(bytes)
             atomic.finishWrite(output)
         } catch (error: Exception) {
             atomic.failWrite(output)
@@ -276,19 +299,41 @@ internal data class LegacyAudioFile(
 internal class LegacyAudioSource(
     file: File,
 ) : SeekableMediaSource {
-    private val audio = LegacyAudioFile.read(file).also { it.verify() }
-    override val mediaSize: Long = audio.size
+    private val audio: LegacyAudioFile
+    override val mediaSize: Long get() = audio.size
     override var mediaPosition: Long = 0L
         private set
     private val files = mutableMapOf<String, RandomAccessFile>()
 
+    companion object {
+        private val readers = mutableMapOf<String, Int>()
+        private val pendingDeletes = mutableSetOf<String>()
+
+        fun delete(manifest: File): Boolean = synchronized(readers) {
+            val paths = LegacyAudioFile.read(manifest).spans.map { it.path }.distinct()
+            val locked = paths.filter { path ->
+                val span = File(path)
+                span.exists() && !span.delete()
+            }
+            if (locked.any { it !in readers }) return@synchronized false
+            // The empty manifest prevents reimport while an open handle blocks deletion.
+            LegacyAudioFile(emptyList()).write(manifest)
+            pendingDeletes.addAll(locked)
+            true
+        }
+    }
+
     init {
-        try {
-            // Open every span before cache clear can unlink files still needed by this playback.
-            audio.spans.forEach { span -> files.getOrPut(span.path) { RandomAccessFile(span.path, "r") } }
-        } catch (error: Exception) {
-            files.values.forEach { it.close() }
-            throw error
+        audio = synchronized(readers) {
+            val manifest = LegacyAudioFile.read(file).also { it.verify() }
+            try {
+                manifest.spans.forEach { span -> files.getOrPut(span.path) { RandomAccessFile(span.path, "r") } }
+            } catch (error: Exception) {
+                files.values.forEach { it.close() }
+                throw error
+            }
+            files.keys.forEach { readers[it] = (readers[it] ?: 0) + 1 }
+            manifest
         }
     }
 
@@ -331,7 +376,20 @@ internal class LegacyAudioSource(
 
     @Synchronized
     override fun close() {
-        files.values.forEach { it.close() }
-        files.clear()
+        synchronized(readers) {
+            files.forEach { (path, input) ->
+                input.close()
+                val remaining = readers.getValue(path) - 1
+                if (remaining > 0) {
+                    readers[path] = remaining
+                } else {
+                    readers.remove(path)
+                    if (pendingDeletes.remove(path) && !File(path).delete() && File(path).exists()) {
+                        Timber.w("Could not remove released legacy audio span")
+                    }
+                }
+            }
+            files.clear()
+        }
     }
 }

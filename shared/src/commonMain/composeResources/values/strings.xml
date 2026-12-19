@@ -6241,4 +6241,15 @@ interface redesigns, and functionality enhancements.
     <string name="ss_unavailable">No playable songs in this selection.</string>
     <plurals name="ss_sung"><item quantity="one">%d song sung</item><item quantity="other">%d songs sung</item></plurals>
     <plurals name="ss_active"><item quantity="one">%d active day</item><item quantity="other">%d active days</item></plurals>
+    <string name="karaoke_player_title">Karaoke</string>
+    <string name="karaoke_key_value">Key %1$d</string>
+    <string name="karaoke_speed_value">Speed %1$s×</string>
+    <string name="karaoke_adjust_key">Adjust key</string>
+    <string name="karaoke_adjust_tempo">Tempo and pitch</string>
+    <string name="karaoke_lower_key">Lower key</string>
+    <string name="karaoke_raise_key">Raise key</string>
+    <string name="karaoke_reset_key">Reset key</string>
+    <string name="karaoke_singer_label">Singer: %1$s</string>
+    <string name="karaoke_duet_label">Duet: %1$s &amp; %2$s</string>
+    <string name="karaoke_next_singer">Up next · %1$s</string>
 </resources>

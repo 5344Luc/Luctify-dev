@@ -1240,7 +1240,19 @@ class PlayerConnection(
         player.skipToQueueItem(if (toIndex >= 0) toIndex else index, resumePlayback = localSongChangeStartsPlayback())
     }
 
-    override fun skipToQueueEntry(entryKey: Long) = selectQueueEntry(entryKey)
+    override fun skipToQueueEntry(entryKey: Long) {
+        val state = musicService?.player?.queueState?.value
+        val entry = state?.entries?.firstOrNull { it.key == entryKey }
+        if (state == null || entry?.song?.karaokeTurn == null) {
+            selectQueueEntry(entryKey)
+            return
+        }
+        // Bring the requested turn forward without skipping other singers' reservations.
+        val index = queueEntryIndex(state, entryKey) ?: return
+        val next = state.entries.getOrNull(state.currentIndex + 1)
+        if (index > state.currentIndex + 1 && next != null && !moveQueueEntry(entryKey, next.key, null)) return
+        selectQueueEntry(entryKey, startPlaying = true)
+    }
 
     fun selectQueueEntry(entryKey: Long, startPlaying: Boolean? = null) {
         if (deferUntilConnected { selectQueueEntry(entryKey, startPlaying) }) return

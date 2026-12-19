@@ -24,6 +24,29 @@ class PlaybackModeTest {
         )
 
     @Test
+    fun collapsingAndReopeningKeepsOnlyKaraokeVideoWarm() {
+        for (attached in listOf(true, false, true, false, true)) {
+            assertTrue(shouldKeepVideoActive(attached, performance, true))
+            assertEquals(attached, shouldKeepVideoActive(attached, music, true))
+        }
+        assertFalse(shouldKeepVideoActive(false, null, true))
+        assertFalse(shouldKeepVideoActive(false, performance, false))
+    }
+
+    @Test
+    fun karaokeRequiresVideoEvenForRestoredAudioOnlyTurns() {
+        val restored = performance.copy(karaokeTurn = performance.karaokeTurn!!.copy(audioOnly = true))
+        for (song in listOf(performance, restored)) {
+            assertFalse(song.acceptsPlaybackTracks(false))
+            assertTrue(song.acceptsPlaybackTracks(true))
+            assertTrue(isQueuePlaybackModeCurrent(song, true, false, videoPlaybackEnabled = false))
+            assertFalse(isQueuePlaybackModeCurrent(song, false, true))
+        }
+        assertTrue(music.acceptsPlaybackTracks(false))
+        assertTrue(isQueuePlaybackModeCurrent(music, false, false))
+    }
+
+    @Test
     fun mixedLegacyQueueKeepsOnlyTheCorrectPositionAndDropsRadio() {
         val legacy = snapshot(music, performance, index = 1, position = 135000L)
         val normal = requireNotNull(legacy.forMode(PlaybackMode.MUSIC))

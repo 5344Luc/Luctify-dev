@@ -1676,15 +1676,7 @@ class AudioCacheManager(
         runCatching {
             val legacy = LegacyAudioFile.fromPath(context, path)
             if (legacy != null) {
-                val audio = LegacyAudioFile.read(legacy)
-                val deleted =
-                    audio.spans
-                        .map { File(it.path) }
-                        .distinct()
-                        .map { !it.exists() || it.delete() }
-                        .all { it }
-                if (deleted) LegacyAudioFile(emptyList()).write(legacy)
-                deleted
+                LegacyAudioSource.delete(legacy)
             } else if (isContentUri(path)) {
                 val uri = path.toUri()
                 if (DocumentsContract.isDocumentUri(context, uri)) {

@@ -311,6 +311,9 @@ internal suspend fun <T> cachedAudioResource(
     load: suspend () -> T?,
 ): T? = if (wantVideo && !videoResolutionFailed) null else load()
 
+internal fun SongItem.acceptsPlaybackTracks(hasVideo: Boolean): Boolean =
+    karaokeTurn == null || hasVideo
+
 internal fun shouldRequestQueueVideo(
     isVideoSong: Boolean,
     isVideoModeActive: Boolean? = null,
@@ -349,13 +352,13 @@ internal fun isQueuePlaybackModeCurrent(
     videoPlaybackEnabled: Boolean = true,
 ): Boolean =
     requestedWantVideo ==
-        shouldRequestQueueVideo(
+        (song.karaokeTurn != null || shouldRequestQueueVideo(
             isVideoSong = song.isVideoSong,
-            isVideoModeActive = song.karaokeTurn?.let { !it.audioOnly } ?: currentVideoViewerVisible,
+            isVideoModeActive = currentVideoViewerVisible,
             isLocal = song.isLocal || song.id.startsWith("local_"),
             isPodcast = song.isPodcast,
             videoPlaybackEnabled = videoPlaybackEnabled,
-        )
+        ))
 
 internal fun shouldResolveMusicTrackCounterpart(
     sourceIsVideoSong: Boolean,
@@ -505,7 +508,7 @@ private const val SABR_UPSWITCH_HEADROOM = 1.5
 internal fun SongItem.toAndroidContentHints(wantVideo: Boolean) =
     toContentHints().let { hints ->
         hints.copy(
-            wantVideo = wantVideo && Settings.shared.musicVideoPlaybackEnabled,
+            wantVideo = karaokeTurn != null || (wantVideo && Settings.shared.musicVideoPlaybackEnabled),
             maxVideoHeight = androidVideoMaxHeight(Settings.shared.musicVideoQuality, hints.maxVideoHeight),
         )
     }
