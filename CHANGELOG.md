@@ -6,7 +6,6 @@ All notable changes to **Luctify** are documented in this file.
 
 ## [4.3.8] - 2026-12-19
 
-- **Version Code** `4030008`
 - **Karaoke playback.** Karaoke now requires video and keeps the stream active when you minimize and reopen the player. If video is unavailable, playback no longer switches to audio only.
 - **Karaoke player.** Adjust key and speed, open the queue and see who sings next from the portrait player.
 - **Singer queue.** See singer and duet names on each turn. Tap a queued song to sing now, move it up next or remove it without losing other singers' reservations.
