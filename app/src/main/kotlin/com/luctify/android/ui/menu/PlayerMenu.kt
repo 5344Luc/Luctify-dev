@@ -693,7 +693,7 @@ private fun PlaybackSpeedPage(
 }
 
 @Composable
-private fun VideoResolutionPage(
+internal fun VideoResolutionPage(
     currentHeight: Int?,
     availableHeights: List<Int>,
     selectedQuality: MusicVideoQuality,

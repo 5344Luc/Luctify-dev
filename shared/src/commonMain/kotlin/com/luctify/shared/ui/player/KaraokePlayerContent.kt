@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.luctify.shared.generated.resources.*
-import com.luctify.shared.ui.components.images.AsyncImage
 import com.luctify.shared.ui.icons.LuctifyIcons
 import com.luctify.shared.ui.theme.luctifyAccent
 import com.luctify.shared.viewmodels.PlayerViewModel
@@ -43,7 +42,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun KaraokePlayerContent(
     song: PlayerViewModel.SongUiModel?,
-    next: PlayerViewModel.QueueItemUiModel?,
+    microphone: @Composable () -> Unit,
+    upNext: @Composable () -> Unit,
     liked: Boolean,
     onClose: () -> Unit,
     onCast: () -> Unit,
@@ -58,73 +58,59 @@ internal fun KaraokePlayerContent(
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     Surface(color = colors.surface, modifier = Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().widthIn(max = 620.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                IconButton(onClose, Modifier.align(Alignment.CenterStart)) {
-                    Icon(LuctifyIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.collapse))
-                }
-                Row(Modifier.padding(horizontal = 90.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(LuctifyIcons.Rounded.Mic, null, tint = luctifyAccent())
-                    Text(stringResource(Res.string.karaoke_player_title), style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Row(Modifier.align(Alignment.CenterEnd)) {
-                    IconButton(onCast) { Icon(LuctifyIcons.Outlined.Cast, stringResource(Res.string.cast)) }
-                    IconButton(onMenu) { Icon(LuctifyIcons.Outlined.MoreVert, stringResource(Res.string.more_options)) }
-                }
-            }
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(Color.Black),
-                contentAlignment = Alignment.Center, content = video)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(song?.title.orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(song?.artists?.joinToString { it.name }.orEmpty(), color = colors.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Surface(onClick = onLike, shape = shape, color = colors.surfaceContainerHigh) {
-                    Icon(if (liked) LuctifyIcons.Filled.Favorite else LuctifyIcons.Outlined.FavoriteBorder,
-                        stringResource(Res.string.action_like), Modifier.padding(12.dp),
-                        tint = if (liked) luctifyAccent() else colors.onSurface)
-                }
-                Surface(onClick = onShare, shape = shape, color = colors.surfaceContainerHigh) {
-                    Icon(LuctifyIcons.Outlined.Share, stringResource(Res.string.share), Modifier.padding(12.dp))
-                }
-            }
-            Column(Modifier.padding(horizontal = 12.dp)) { transport() }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                adjustments()
-                Surface(onClick = onQueue, modifier = Modifier.weight(1f), color = colors.surfaceContainerHigh, shape = shape) {
-                    Row(Modifier.heightIn(min = 52.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(LuctifyIcons.Filled.Menu, null)
-                        Text(stringResource(Res.string.queue), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelLarge)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .widthIn(max = 620.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    IconButton(onClose, Modifier.align(Alignment.CenterStart)) {
+                        Icon(LuctifyIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.collapse))
+                    }
+                    Row(Modifier.padding(horizontal = 90.dp), verticalAlignment = Alignment.CenterVertically) {
+                        microphone()
+                        Text(stringResource(Res.string.karaoke_player_title), style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(Modifier.align(Alignment.CenterEnd)) {
+                        IconButton(onCast) { Icon(LuctifyIcons.Outlined.Cast, stringResource(Res.string.cast)) }
+                        IconButton(onMenu) { Icon(LuctifyIcons.Outlined.MoreVert, stringResource(Res.string.more_options)) }
                     }
                 }
-            }
-            if (next != null) {
-                Surface(onClick = onQueue, shape = shape, color = colors.surfaceContainerHigh) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(next.thumbnail, Modifier.width(100.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)))
-                        Column(Modifier.weight(1f)) {
-                            val singer = next.karaokeTurn?.let { it.singerLabel() }
-                            Text(
-                                if (singer != null) stringResource(Res.string.karaoke_next_singer, singer)
-                                else stringResource(Res.string.up_next),
-                                color = luctifyAccent(), style = MaterialTheme.typography.labelLarge,
-                            )
-                            Text(next.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(Color.Black),
+                    contentAlignment = Alignment.Center, content = video)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(song?.title.orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(song?.artists?.joinToString { it.name }.orEmpty(), color = colors.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Surface(onClick = onLike, shape = shape, color = colors.surfaceContainerHigh) {
+                        Icon(if (liked) LuctifyIcons.Filled.Favorite else LuctifyIcons.Outlined.FavoriteBorder,
+                            stringResource(Res.string.action_like), Modifier.padding(12.dp),
+                            tint = if (liked) luctifyAccent() else colors.onSurface)
+                    }
+                    Surface(onClick = onShare, shape = shape, color = colors.surfaceContainerHigh) {
+                        Icon(LuctifyIcons.Outlined.Share, stringResource(Res.string.share), Modifier.padding(12.dp))
+                    }
+                }
+                Column(Modifier.padding(horizontal = 12.dp)) { transport() }
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    adjustments()
+                    Surface(onClick = onQueue, modifier = Modifier.weight(1f), color = colors.surfaceContainerHigh, shape = shape) {
+                        Row(Modifier.heightIn(min = 52.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(LuctifyIcons.Filled.Menu, null)
+                            Text(stringResource(Res.string.queue), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelLarge)
                         }
-                        Icon(LuctifyIcons.Filled.Menu, stringResource(Res.string.queue))
                     }
                 }
             }
+            upNext()
         }
     }
 }

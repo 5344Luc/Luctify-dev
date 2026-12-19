@@ -563,6 +563,9 @@ fun PlayerScreen(
     onPlayPauseFocusRequested: () -> Unit = {},
     onLyricsVisibleChange: (Boolean) -> Unit = {},
     isScreenVisible: Boolean = true,
+    karaokeMicrophone: @Composable () -> Unit = {},
+    karaokeUpNext: @Composable () -> Unit = {},
+    karaokeFullscreen: (@Composable (KaraokeFullscreenActions) -> Unit)? = null,
     onShowKaraokeOptions: (() -> Unit)? = null,
     karaokeAdjustments: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = {},
 ) {
@@ -711,6 +714,7 @@ fun PlayerScreen(
         when {
             showLyricsOffsetEditor -> showLyricsOffsetEditor = false
             uiState.isQueueVisible -> viewModel.setQueueVisible(false)
+            isKaraokeMode && isFullscreen && uiState.isLyricsVisible -> viewModel.setLyricsVisible(false)
             isFullscreen && !uiState.isLyricsVisible -> viewModel.toggleFullscreen()
             else -> onClose()
         }
@@ -1360,6 +1364,8 @@ fun PlayerScreen(
                         val sharedTransitionScope = this
                         if (isFullscreen) {
                             FullscreenPlayerContent(
+                                karaokeControls = karaokeFullscreen.takeIf { isKaraokeMode && !isTv },
+                                dialogVisible = showSleepTimerDialog || showDeviceConnectSheet,
                                 canControlPlayback = !isListenTogetherGuest,
                                 backHandlerEnabled = isPlayerBackHandlerEnabled,
                                 viewModel = viewModel,
@@ -1384,7 +1390,7 @@ fun PlayerScreen(
                         } else if (karaokeLayout) {
                             val colors = MaterialTheme.colorScheme
                             KaraokePlayerContent(
-                                song = currentSong, next = nextSong, liked = isLiked,
+                                song = currentSong, microphone = karaokeMicrophone, upNext = karaokeUpNext, liked = isLiked,
                                 onClose = onClose, onCast = { openCastDialog() }, onMenu = openPlayerOptions,
                                 onLike = toggleDisplayedLike, onShare = shareDisplayedSong,
                                 onQueue = ::openQueueSheet,

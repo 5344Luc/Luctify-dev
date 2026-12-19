@@ -84,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -150,6 +151,23 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
+class KaraokeFullscreenActions(
+    val player: PlayerViewModel,
+    val playing: Boolean,
+    val duration: Long,
+    val liked: Boolean,
+    val canControl: Boolean,
+    val casting: Boolean,
+    val dialogVisible: Boolean,
+    val exit: () -> Unit,
+    val like: () -> Unit,
+    val cast: () -> Unit,
+    val share: () -> Unit,
+    val settings: () -> Unit,
+    val timer: () -> Unit,
+    val pip: (() -> Unit)?,
+)
+
 @Composable
 fun FullscreenPlayerContent(
     viewModel: PlayerViewModel,
@@ -172,6 +190,8 @@ fun FullscreenPlayerContent(
     isBuffering: Boolean = false,
     canControlPlayback: Boolean,
     backHandlerEnabled: Boolean = true,
+    karaokeControls: (@Composable (KaraokeFullscreenActions) -> Unit)? = null,
+    dialogVisible: Boolean = false,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
@@ -195,6 +215,13 @@ fun FullscreenPlayerContent(
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
+        if (karaokeControls != null) {
+            // The fitted video covers the middle. Only the letterbox area reveals this artwork tint.
+            val ambient = uiState.dominantColor
+            Box(Modifier.fillMaxSize().background(Color.Black).background(Brush.horizontalGradient(
+                listOf(ambient.copy(alpha = .34f), Color.Transparent, ambient.copy(alpha = .34f)),
+            )))
+        }
         if (currentSong?.displayThumbnail != null) {
             if (!supportsNativeBlur()) {
                 BlurredArtworkBackground(
@@ -269,7 +296,23 @@ fun FullscreenPlayerContent(
                 val isInPipMode = LocalIsInPipMode.current
 
                 if (!isInPipMode) {
-                    FullscreenControlsOverlay(
+                    if (karaokeControls != null) {
+                        val platform = LocalPlayerPlatform.current
+                        karaokeControls(
+                            KaraokeFullscreenActions(
+                                viewModel, isPlaying, duration, isLiked, canControlPlayback, isCasting,
+                                dialogVisible || isSplitScreen, {
+                                    viewModel.setQueueVisible(false)
+                                    viewModel.setLyricsVisible(false)
+                                    onToggleFullscreen()
+                                }, onToggleLike, onOpenCast,
+                                onShareSong, onShowPlayerMenu, onShowSleepTimer,
+                                if (platform.supportsPictureInPicture && showVideoSurface) {
+                                    { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) }
+                                } else null,
+                            ),
+                        )
+                    } else FullscreenControlsOverlay(
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                         duration = duration,

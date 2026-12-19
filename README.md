@@ -90,7 +90,7 @@ Luctify is free and open-source under **GPL-3.0**. Support Luctify's ongoing And
 ## Branding & Redistribution Notice
 
 Luctify’s source code is licensed under **GPL-3.0** ([LICENSE](LICENSE)) and includes attribution notices in [NOTICE](NOTICE). If you rebuild and publicly redistribute a modified fork:
-- Please use your own app name, icon, `applicationId`, updater URL, and support links (do not impersonate official **Luctify** builds).
+- Please use your own app name, icon, app id, updater URL, and support links (do not impersonate official **Luctify** builds).
 - Preserve GPL-3.0 licensing and attribution to both **Luctify (`5344Luc`)** and **Metrolist (`MetrolistGroup`)**.
 - For redistribution notices, branding inquiries, or questions, contact **devlcu88007@gmail.com**.
 
@@ -100,5 +100,5 @@ Luctify’s source code is licensed under **GPL-3.0** ([LICENSE](LICENSE)) and i
 > This project is not affiliated with, funded, authorized, or endorsed by YouTube, Google LLC, or MetrolistGroup. All trademarks belong to their respective owners.
 
 <div align="center">
-  <sub>Luctify v4.3.8<br/>Developed and maintained by Louie (5344Luc) · GPL-3.0</sub>
+  <sub>Luctify v26.14.1219<br/>Developed and maintained by Louie (5344Luc) · GPL-3.0</sub>
 </div>

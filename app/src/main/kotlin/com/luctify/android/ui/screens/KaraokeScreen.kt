@@ -131,6 +131,7 @@ internal val karaokeTitle = Regex("""\b(karaoke|videoke|minus[ -]+one|sing[ -]+a
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun KaraokeMode(
+    playerState: KaraokePlayerState,
     activeTab: KaraokeTab,
     statsOpen: Boolean,
     closeStats: () -> Unit,
@@ -581,9 +582,9 @@ internal fun KaraokeMode(
             },
         )
     }
-    fun playTurn(entry: MusicQueueEntry) {
+    fun playTurn(entry: MusicQueueEntry, candidates: List<MusicQueueEntry> = upcoming) {
         if (guest) return
-        val first = upcoming.firstOrNull() ?: return
+        val first = candidates.firstOrNull() ?: return
         if (connection != null && (first.key == entry.key || connection.moveQueueEntry(entry.key, first.key, null))) {
             pendingPlayerTurn = entry.song.karaokeTurn?.id
             connection.selectQueueEntry(entry.key, startPlaying = true)
@@ -638,7 +639,7 @@ internal fun KaraokeMode(
         }
     }
 
-    fun removeQueueTurns(keys: Set<Long>, completed: Boolean = false) {
+    fun removeQueueTurns(keys: Set<Long>, completed: Boolean = false, host: SnackbarHostState = snackbar) {
         if (guest || connection == null) return
         val live = connection.queueState.value
         val candidates = if (completed) live.entries.take(live.currentIndex.coerceAtLeast(0)) else live.karaokeUpcoming(startedTurnId)
@@ -646,7 +647,7 @@ internal fun KaraokeMode(
         if (allowed.isEmpty() || connection.removeQueueEntries(allowed) == null) return
         val removals = connection.pendingQueueRemovals()
         scope.launch {
-            val result = snackbar.showSnackbar(
+            val result = host.showSnackbar(
                 "Removed ${queueSongCount(allowed.size)}", actionLabel = "Undo", duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) connection.restoreQueueItems(removals)
@@ -654,9 +655,19 @@ internal fun KaraokeMode(
         }
     }
 
-    fun assignQueueTurn(entry: MusicQueueEntry, performer: KaraokeSinger?, partner: KaraokeSinger? = null) {
+    fun assignQueueTurn(
+        entry: MusicQueueEntry,
+        performer: KaraokeSinger?,
+        partner: KaraokeSinger? = null,
+        current: Boolean = false,
+    ) {
         if (guest || connection == null) return
-        val live = connection.queueState.value.karaokeUpcoming(startedTurnId).firstOrNull { it.key == entry.key } ?: return
+        val snapshot = connection.queueState.value
+        val live = if (current) {
+            snapshot.entries.getOrNull(snapshot.currentIndex)?.takeIf { it.key == entry.key }
+        } else {
+            snapshot.karaokeUpcoming(startedTurnId).firstOrNull { it.key == entry.key }
+        } ?: return
         val assignment = live.song.karaokeTurn.assignSinger(performer, partner, UUID.randomUUID().toString())
         connection.moveQueueEntry(live.key, live.key, live.song.copy(karaokeTurn = assignment))
     }
@@ -668,6 +679,34 @@ internal fun KaraokeMode(
     val displayedUpcoming = if (guest) upcoming else upcoming.dropWhile { entry ->
         entry.key == queue.entries.getOrNull(queue.currentIndex)?.key &&
             queueSong?.karaokeTurn?.id?.let { it == entry.song.karaokeTurn?.id } == true
+    }
+    val currentEntry = queue.entries.getOrNull(queue.currentIndex)
+    val previewKey = playerState.selectedKey
+    val choosingCurrent = playerState.currentSingerKey
+    androidx.compose.runtime.SideEffect {
+        playerState.next = displayedUpcoming.firstOrNull()
+        playerState.current = currentEntry
+        playerState.singers = books.singers
+        playerState.defaultPhoto = profileImageUrl
+        playerState.modalVisible = showPlayerOptions || collectionSong != null || mobileDownloadSongs != null ||
+            queuePanel != null || choosingCurrent != null || previewKey != null
+    }
+    LaunchedEffect(previewKey) {
+        if (previewKey != null) {
+            queueEntryKey = previewKey
+            queuePanel = KaraokeQueuePanel.ENTRY
+        }
+    }
+    if (choosingCurrent != null) {
+        if (!guest && currentEntry != null && currentEntry.key == choosingCurrent && connection != null) {
+            val turn = currentEntry.song.karaokeTurn
+            QueueSingerSheet("Assign singer", books.singers, profileImageUrl, turn?.singerId, true,
+                { playerState.currentSingerKey = null }) { chosen ->
+                val partner = books.singers.find { it.id == turn?.partnerId }
+                assignQueueTurn(currentEntry, chosen, partner, current = true)
+                playerState.currentSingerKey = null
+            }
+        } else LaunchedEffect(choosingCurrent) { playerState.currentSingerKey = null }
     }
     val queuePlayback = KaraokeQueuePlayback(
         song = queueSong,
@@ -881,9 +920,18 @@ internal fun KaraokeMode(
             }
         }
 
-        if (activeTab == KaraokeTab.QUEUE) {
-            val dismiss = { queuePanel = null }
-            val entry = upcoming.firstOrNull { it.key == queueEntryKey }
+        if (activeTab == KaraokeTab.QUEUE || previewKey != null) {
+            val dismiss = {
+                queuePanel = null
+                playerState.selectedKey = null
+            }
+            val candidates = if (previewKey != null) displayedUpcoming else upcoming
+            val entry = candidates.firstOrNull { it.key == (previewKey ?: queueEntryKey) }
+            LaunchedEffect(entry?.key, queuePanel) {
+                if (entry == null && queuePanel in listOf(KaraokeQueuePanel.ENTRY, KaraokeQueuePanel.ASSIGN, KaraokeQueuePanel.DUET)) {
+                    dismiss()
+                }
+            }
             val savedQueues = singer.collections.filter { it.savedQueue.isNotEmpty() }
             when (queuePanel) {
                 KaraokeQueuePanel.ADD -> QueueAddSongSheet(singer, books.singers, downloaded, guest, dismiss,
@@ -895,15 +943,15 @@ internal fun KaraokeMode(
                     onAdd = { song, performer -> dismiss(); requestQueueSong(song, performer) },
                 )
                 KaraokeQueuePanel.ENTRY -> if (entry != null) {
-                    val entryIndex = upcoming.indexOf(entry)
-                    QueueEntrySheet(entry, entryIndex, upcoming.size, !guest && connection != null,
+                    val entryIndex = candidates.indexOf(entry)
+                    QueueEntrySheet(entry, entryIndex, candidates.size, !guest && connection != null,
                         favorite = singer.favorites.any { it.id == entry.song.id },
                         canDownload = !entry.song.isUnavailable && !entry.song.isLive && entry.song.id !in videoIds && entry.song.id !in downloading,
                         hasPartner = books.singers.any { it.id != entry.song.karaokeTurn?.singerId } &&
                             books.singers.any { it.id == entry.song.karaokeTurn?.singerId },
                         onDismiss = dismiss,
-                        onPlay = { dismiss(); playTurn(entry) },
-                        onMove = { position -> upcoming.getOrNull(position)?.let { moveTurn(entry, it) }; dismiss() },
+                        onPlay = { dismiss(); playTurn(entry, candidates) },
+                        onMove = { position -> candidates.getOrNull(position)?.let { moveTurn(entry, it) }; dismiss() },
                         onSinger = { queuePanel = KaraokeQueuePanel.ASSIGN },
                         onPartner = { queuePanel = KaraokeQueuePanel.DUET },
                         onFavorite = {
@@ -912,7 +960,10 @@ internal fun KaraokeMode(
                         },
                         onSave = { dismiss(); collectionSong = entry.song },
                         onDownload = { dismiss(); downloadSongs(listOf(entry.song)) },
-                        onRemove = { dismiss(); removeQueueTurns(setOf(entry.key)) },
+                        onRemove = {
+                            dismiss()
+                            removeQueueTurns(setOf(entry.key), host = if (previewKey == null) snackbar else playerState.snackbar)
+                        },
                     )
                 }
                 KaraokeQueuePanel.ASSIGN, KaraokeQueuePanel.DUET -> if (entry != null && !guest) {

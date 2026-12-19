@@ -274,6 +274,9 @@ internal fun canUseNowPlayingPreview(): Boolean {
 internal fun androidx.compose.foundation.layout.RowScope.KaraokeAdjustmentButtons(
     connection: PlayerConnection,
     allowed: Boolean,
+    fullscreen: Boolean = false,
+    compact: Boolean = false,
+    onDialog: (Boolean) -> Unit = {},
 ) {
     val song by connection.currentSong.collectAsStateWithLifecycle()
     val speed by connection.playbackSpeedFlow.collectAsStateWithLifecycle()
@@ -285,22 +288,32 @@ internal fun androidx.compose.foundation.layout.RowScope.KaraokeAdjustmentButton
         (remote.targetId != null && AndroidDeviceConnect.manager.remote.isFollowing)
     ) return
     var selected by remember(turn) { mutableStateOf<KaraokeAdjustment?>(null) }
+    androidx.compose.runtime.DisposableEffect(selected) {
+        onDialog(selected != null)
+        onDispose { onDialog(false) }
+    }
     for (action in KaraokeAdjustment.entries) {
         val key = action == KaraokeAdjustment.Key
         androidx.compose.material3.Surface(
-            onClick = { selected = action }, modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            onClick = { selected = action }, modifier = Modifier.weight(if (fullscreen && key && !compact) 1.45f else 1f),
+            contentColor = if (fullscreen) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface,
+            shape = RoundedCornerShape(if (fullscreen) 0.dp else 16.dp),
+            color = if (fullscreen) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Row(Modifier.heightIn(min = 52.dp), horizontalArrangement = Arrangement.Center,
+            Row(Modifier.heightIn(min = if (fullscreen) 48.dp else 52.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (key) LuctifyIcons.Outlined.MusicNote else LuctifyIcons.Default.Speed, null, Modifier.size(20.dp))
+                if (!fullscreen || key && !compact) Icon(if (key) LuctifyIcons.Outlined.MusicNote else LuctifyIcons.Default.Speed, null, Modifier.size(20.dp))
+                val steps = playbackPitchToSemitones(pitch).roundToInt()
                 Text(
-                    if (key) stringResource(Res.string.karaoke_key_value, playbackPitchToSemitones(pitch).roundToInt())
+                    if (fullscreen && key) "Key " + (if (steps > 0) "+" else "") + steps
+                    else if (fullscreen) NumberFormat.getNumberInstance().format(speed) + "×"
+                    else if (key) stringResource(Res.string.karaoke_key_value, playbackPitchToSemitones(pitch).roundToInt())
                     else stringResource(Res.string.karaoke_speed_value, NumberFormat.getNumberInstance().format(speed)),
-                    Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelLarge,
+                    Modifier.padding(start = if (fullscreen) 0.dp else 4.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1,
                 )
             }
         }
+        if (fullscreen) androidx.compose.material3.VerticalDivider(Modifier.heightIn(max = 26.dp), color = androidx.compose.ui.graphics.Color.White.copy(alpha = .4f))
     }
     selected?.let { action ->
         AlertDialog(
