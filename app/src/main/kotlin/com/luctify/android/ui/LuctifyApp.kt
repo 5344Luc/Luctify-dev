@@ -228,6 +228,10 @@ import com.luctify.android.ui.screens.HomeSectionScreen
 import com.luctify.android.ui.screens.HomeTopBar
 import com.luctify.android.ui.screens.IntegrationsScreen
 import com.luctify.android.ui.screens.KaraokeMode
+import com.luctify.android.ui.screens.KaraokePlayerState
+import com.luctify.android.ui.screens.KaraokeMicrophone
+import com.luctify.android.ui.screens.KaraokeUpNext
+import com.luctify.android.ui.screens.KaraokeFullscreen
 import com.luctify.android.ui.screens.KaraokeTab
 import com.luctify.android.ui.screens.LibraryScreen
 import com.luctify.android.ui.screens.LocalAudioTrack
@@ -880,6 +884,7 @@ fun LuctifyApp(
         SideEffect {
             startupPresentation?.setDestination(homeRoute = currentRoute == Screen.Home, showingKaraoke = showKaraoke)
         }
+        val karaokePlayer = remember(isKaraokeMode) { KaraokePlayerState() }
         var showKaraokePlayerOptions by remember(isKaraokeMode) { mutableStateOf(false) }
         val navigationSuiteType = adaptiveLayout.navigationSuiteType
         val useNavigationRail = !navigationSuiteType.isNavigationBar
@@ -1535,6 +1540,7 @@ fun LuctifyApp(
                         ) {
                             if (showKaraoke) {
                                 KaraokeMode(
+                                    playerState = karaokePlayer,
                                     activeTab = karaokeTab,
                                     statsOpen = singingStatsOpen,
                                     closeStats = { singingStatsOpen = false },
@@ -2216,6 +2222,9 @@ fun LuctifyApp(
                                         }
                                     },
                                 isKaraokeMode = isKaraokeMode,
+                                karaokeMicrophone = { KaraokeMicrophone() },
+                                karaokeUpNext = { KaraokeUpNext(karaokePlayer) },
+                                karaokeFullscreen = { actions -> KaraokeFullscreen(actions, karaokePlayer, playerConnection) },
                                 karaokeAdjustments = { allowed ->
                                     KaraokeAdjustmentButtons(playerConnection, allowed)
                                 },

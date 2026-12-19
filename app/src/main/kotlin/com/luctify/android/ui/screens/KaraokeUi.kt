@@ -626,7 +626,7 @@ private fun KaraokeCurrentSong(song: SongItem, expanded: Boolean) {
         song.karaokeTurn?.let { turn ->
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(LuctifyIcons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp),
+                Icon(painterResource(R.drawable.karaoke_symbol_mic_external_on_filled), contentDescription = null, modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 Text("Singing · ${turn.singerName}", style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)

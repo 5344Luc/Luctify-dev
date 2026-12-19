@@ -110,9 +110,10 @@ internal fun QueueEntrySheet(
                         painterResource(R.drawable.karaoke_symbol_person_add), onClick = onPartner)
                 }
             }
-            item { QueueSheetAction(if (favorite) "Remove from Favorites" else "Add to Favorites", onClick = onFavorite) }
+            item { QueueSheetAction(if (favorite) "Remove from Favorites" else "Add to Favorites",
+                rememberVectorPainter(if (favorite) LuctifyIcons.Filled.Favorite else LuctifyIcons.Outlined.FavoriteBorder), onClick = onFavorite) }
             item { QueueSheetAction("Save to Songbook", painterResource(R.drawable.karaoke_symbol_menu_book), onClick = onSave) }
-            if (canDownload) item { QueueSheetAction("Download video", onClick = onDownload) }
+            if (canDownload) item { QueueSheetAction("Download video", rememberVectorPainter(LuctifyIcons.Outlined.Download), onClick = onDownload) }
             if (editable) item {
                 QueueSheetAction("Remove from queue", rememberVectorPainter(LuctifyIcons.Outlined.Delete), destructive = true, onClick = onRemove)
             }
